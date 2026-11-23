@@ -6,7 +6,8 @@ from sqlalchemy import func, select
 
 from .. import rules
 from ..errors import NotFound, ValidationError
-from ..models import Event, EventRoster, EquipmentIssue, Member, Person, Sport, Surcharge, TicketSale
+from ..models import (Event, EventRoster, EventTicketing, EquipmentIssue, Member, Person, Sport, Surcharge,
+                      Ticket, TicketDetail, TicketSale)
 from . import audit, football, ledger, membership
 
 
@@ -102,7 +103,16 @@ def settle_event(session, event_id: int, user_id=None):
     return ev
 
 
-def sell_tickets(session, event_id: int, qty: int, person_id: int | None = None, user_id=None) -> TicketSale:
+def ga_tickets_sold(session, event_id: int) -> int:
+    """General-admission tickets sold (door + web). Seat tickets (season/VIP) have their own seats and do not use it."""
+    total = int(session.scalar(select(func.coalesce(func.sum(TicketSale.qty), 0)).where(TicketSale.event_id == event_id)))
+    seats = int(session.scalar(select(func.count()).select_from(TicketDetail).join(Ticket, Ticket.id == TicketDetail.ticket_id)
+                               .where(Ticket.event_id == event_id, TicketDetail.tier.in_(("season", "vip")))))
+    return total - seats
+
+
+def sell_tickets(session, event_id: int, qty: int, person_id: int | None = None, user_id=None,
+                 unit_price=None, enforce_capacity: bool = True) -> TicketSale:
     ev = session.get(Event, event_id)
     if ev is None:
         raise NotFound("Event not found")
@@ -110,8 +120,14 @@ def sell_tickets(session, event_id: int, qty: int, person_id: int | None = None,
         raise ValidationError("Quantity must be positive")
     if ev.ticket_price <= 0:
         raise ValidationError("This event has no ticket price")
-    total = rules.money(ev.ticket_price * qty)
-    t = TicketSale(event_id=event_id, person_id=person_id, qty=qty, unit_price=ev.ticket_price, total=total)
+    tk = session.get(EventTicketing, event_id)
+    if tk is not None and enforce_capacity:  # general-admission capacity is shared by web and door sales
+        sold = ga_tickets_sold(session, event_id)
+        if sold + qty > tk.capacity:
+            raise ValidationError(f"Only {max(tk.capacity - sold, 0)} ticket(s) left for this event")
+    price = ev.ticket_price if unit_price is None else rules.money(unit_price)
+    total = rules.money(price * qty)
+    t = TicketSale(event_id=event_id, person_id=person_id, qty=qty, unit_price=price, total=total)
     session.add(t)
     session.flush()
     ledger.post(session, "IN", "ticket", total, f"{qty} ticket(s), event #{event_id}", "ticket_sale", t.id,

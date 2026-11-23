@@ -3,6 +3,7 @@
   init-db            create all tables (safe to re-run) and load reference data
   create-user        add a login (prompts for password)
   demo-data          load a small demo dataset (members, sales, an event) for trying the app
+  expire-orders      mark lapsed unpaid web orders as expired (run hourly from a scheduler)
   schema-sql         write docs/schema.sql (MySQL DDL generated from the models)
   data-dictionary    write docs/DATA_DICTIONARY.md
 """
@@ -19,7 +20,7 @@ from sqlalchemy.schema import CreateTable
 from app import db, seed
 from app.errors import ClubError
 from app.models import Base, Item, Sport
-from app.services import auth, commercial, events, football, membership, store
+from app.services import auth, commercial, events, football, membership, store, webshop
 
 
 def cmd_init_db(_):
@@ -55,6 +56,7 @@ def cmd_demo(_):
         ev = events.create_event(s, fb.id, "Friendly vs Kisumu FC", date.today() + timedelta(days=7),
                                  "Mavumbi Grounds", "Kisumu FC", 200)
         events.set_roster(s, ev.id, [ms[1].person_id, ms[3].person_id], ms[3].person_id)
+        webshop.set_ticketing(s, ev.id, 200)
         sp = commercial.add_sponsor(s, "Mavumbi County Bank", "Ms. Akinyi")
         commercial.record_sponsorship(s, sp.id, 50000, purpose="Season kit")
         past = events.create_event(s, fb.id, "League: Mavumbi vs Nyali", date.today() - timedelta(days=14),
@@ -67,6 +69,11 @@ def cmd_demo(_):
         football.add_to_squad(s, sq.id, ms[1].person_id, 6, "Midfielder")
         football.sign_contract(s, ms[3].person_id, fb.id, "amateur", date.today(), date.today() + timedelta(days=60))
     print("Demo data loaded")
+
+
+def cmd_expire(_):
+    with db.session_scope() as s:
+        print(f"{webshop.expire_holds(s)} order(s) expired")
 
 
 def cmd_schema(_):
@@ -101,6 +108,7 @@ def main():
     cu.add_argument("--role", choices=auth.ROLES, required=True)
     cu.set_defaults(fn=cmd_create_user)
     sub.add_parser("demo-data").set_defaults(fn=cmd_demo)
+    sub.add_parser("expire-orders").set_defaults(fn=cmd_expire)
     sub.add_parser("schema-sql").set_defaults(fn=cmd_schema)
     sub.add_parser("data-dictionary").set_defaults(fn=cmd_dictionary)
     a = p.parse_args()

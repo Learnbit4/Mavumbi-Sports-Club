@@ -7,9 +7,11 @@ from .football_tab import FootballTab
 from .finance_tab import FinanceTab, ReportsTab
 from .members_tab import MembersTab
 from .store_tab import StoreTab
+from .supporters_tab import SupportersTab
+from .weborders_tab import WebOrdersTab
 
-TABS = (("members", "Members", MembersTab), ("store", "Store & merchandise", StoreTab),
-        ("events", "Events & fees", EventsTab), ("equipment", "Equipment", EquipmentTab),
+TABS = (("members", "Members", MembersTab), ("store", "Store && merchandise", StoreTab),
+        ("events", "Events && fees", EventsTab), ("web", "Web orders", WebOrdersTab), ("web", "Supporters", SupportersTab), ("equipment", "Equipment", EquipmentTab),
         ("football", "Football ops", FootballTab),
         ("finance", "Finance", FinanceTab), ("reports", "Reports", ReportsTab))
 

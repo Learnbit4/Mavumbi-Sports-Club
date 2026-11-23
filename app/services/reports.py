@@ -69,10 +69,15 @@ def sales(session, start: date | None = None, end: date | None = None) -> Report
 
 
 def stock_levels(session, start=None, end=None) -> Report:
-    rows = [[i.id, i.name, i.channel, i.stock_qty, i.max_stock,
-             f"{(i.stock_qty / i.max_stock * 100):.0f}%", "REORDER" if rules.needs_reorder(i.stock_qty, i.max_stock) else ""]
-            for i in session.scalars(select(Item).where(Item.active.is_(True)).order_by(Item.name))]
-    return Report("Stock levels", ["ID", "Item", "Channel", "In stock", "Max", "Level", "Alert"], rows)
+    from . import store
+    smap, hidden = store.item_sport_map(session), store.hidden_item_ids(session)
+    rows = []
+    for i in session.scalars(select(Item).where(Item.active.is_(True)).order_by(Item.name)):
+        sport, cat = smap.get(i.id, ("General", ""))
+        rows.append([i.id, i.name, sport, cat, {"fan": "Club shop", "member": "Member store"}[i.channel], i.unit_price, i.stock_qty, i.max_stock,
+                     f"{(i.stock_qty / i.max_stock * 100):.0f}%", "REORDER" if rules.needs_reorder(i.stock_qty, i.max_stock) else "",
+                     "n/a" if i.channel == "member" else ("Hidden" if i.id in hidden else "Visible")])
+    return Report("Stock levels", ["ID", "Item", "Game", "Category", "Channel", "Price", "In stock", "Max", "Level", "Alert", "Website"], rows)
 
 
 def stock_history(session, start=None, end=None) -> Report:

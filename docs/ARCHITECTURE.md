@@ -46,11 +46,28 @@ erDiagram
   EVENT ||--o| MATCH_RESULT : ""
   EVENT ||--o{ PLAYER_MATCH_STAT : ""
   MEMBER ||--o{ PLAYER_MATCH_STAT : ""
+  EVENT ||--o| EVENT_TICKETING : "opens sales"
+  WEB_ORDER ||--o{ WEB_ORDER_LINE : ""
+  WEB_ORDER ||--o{ TICKET : issues
+  EVENT ||--o{ TICKET : admits
+  SALE ||--o| WEB_ORDER : "created on confirm"
+  SUPPORTER ||--o| SUPPORTER_PHOTO : ""
+  SUPPORTER ||--o{ SUPPORTER_PAYMENT : pays
+  SUPPORTER ||--o{ SUPPORTER_SESSION : ""
+  SUPPORTER ||--o{ SEASON_SEAT : holds
+  SEAT ||--o{ SEASON_SEAT : ""
+  EVENT ||--o| EVENT_PLAN : "kickoff, VIP price"
+  SEAT ||--o{ SEAT_BOOKING : ""
+  EVENT ||--o{ SEAT_BOOKING : ""
+  WEB_ORDER ||--o{ SEAT_BOOKING : ""
+  TICKET ||--o| TICKET_DETAIL : "holder, seat, QR secret"
+  TICKET ||--o{ TICKET_TRANSFER : ""
+  ITEM ||--o| ITEM_WEB_HIDDEN : ""
   LEDGER_ENTRY }o--|| LEDGER_ENTRY : "reversal_of"
 ```
 Every money-moving service writes exactly one `ledger_entry` per cash event, in the same transaction.
 Full column list: `DATA_DICTIONARY.md`. MySQL DDL: `schema.sql` (regenerate with `python manage.py schema-sql`).
 
 ## Ledger categories
-IN: membership, store_sale, merchandise, facilitation, surcharge, ticket, sponsorship. OUT: patron_commission, wages.
+IN: membership, store_sale, merchandise, facilitation, surcharge, ticket, sponsorship, supporter_fee. OUT: patron_commission, wages.
 A reversal posts the opposite direction in the same category, so category totals net off automatically.

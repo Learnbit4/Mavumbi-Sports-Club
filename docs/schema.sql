@@ -47,6 +47,17 @@ CREATE TABLE `role` (
 	UNIQUE (name)
 );
 
+CREATE TABLE seat (
+	id INTEGER NOT NULL AUTO_INCREMENT, 
+	section VARCHAR(30) NOT NULL, 
+	row_label VARCHAR(6) NOT NULL, 
+	number INTEGER NOT NULL, 
+	tier VARCHAR(10) NOT NULL, 
+	PRIMARY KEY (id), 
+	UNIQUE (section, row_label, number), 
+	CHECK (tier IN ('supporter','vip'))
+);
+
 CREATE TABLE sponsor (
 	id INTEGER NOT NULL AUTO_INCREMENT, 
 	name VARCHAR(120) NOT NULL, 
@@ -68,6 +79,13 @@ CREATE TABLE app_user (
 	CHECK (role IN ('admin','manager','clerk','patron')), 
 	UNIQUE (username), 
 	FOREIGN KEY(person_id) REFERENCES person (id)
+);
+
+CREATE TABLE item_web_hidden (
+	item_id INTEGER NOT NULL, 
+	hidden_at DATETIME NOT NULL DEFAULT (now()), 
+	PRIMARY KEY (item_id), 
+	FOREIGN KEY(item_id) REFERENCES item (id)
 );
 
 CREATE TABLE `member` (
@@ -174,6 +192,16 @@ CREATE TABLE injury (
 	FOREIGN KEY(member_id) REFERENCES `member` (person_id)
 );
 
+CREATE TABLE item_sport (
+	item_id INTEGER NOT NULL, 
+	sport_id INTEGER NOT NULL, 
+	category VARCHAR(20) NOT NULL, 
+	PRIMARY KEY (item_id), 
+	CHECK (category IN ('Equipment','Apparel','Protective','Accessories')), 
+	FOREIGN KEY(item_id) REFERENCES item (id), 
+	FOREIGN KEY(sport_id) REFERENCES sport (id)
+);
+
 CREATE TABLE ledger_entry (
 	id INTEGER NOT NULL AUTO_INCREMENT, 
 	entry_date DATE NOT NULL, 
@@ -254,6 +282,28 @@ CREATE TABLE squad (
 	FOREIGN KEY(sport_id) REFERENCES sport (id)
 );
 
+CREATE TABLE supporter (
+	id INTEGER NOT NULL AUTO_INCREMENT, 
+	full_name VARCHAR(80) NOT NULL, 
+	phone VARCHAR(15) NOT NULL, 
+	email VARCHAR(120), 
+	password_hash VARCHAR(100) NOT NULL, 
+	status VARCHAR(12) NOT NULL, 
+	supporter_no VARCHAR(12), 
+	season VARCHAR(9), 
+	adult_confirmed_at DATETIME NOT NULL, 
+	created_at DATETIME NOT NULL, 
+	activated_at DATETIME, 
+	activated_by INTEGER, 
+	failed_logins INTEGER NOT NULL, 
+	locked_until DATETIME, 
+	PRIMARY KEY (id), 
+	CHECK (status IN ('registered','active','suspended')), 
+	UNIQUE (phone), 
+	UNIQUE (supporter_no), 
+	FOREIGN KEY(activated_by) REFERENCES app_user (id)
+);
+
 CREATE TABLE equipment_issue (
 	id INTEGER NOT NULL AUTO_INCREMENT, 
 	event_id INTEGER NOT NULL, 
@@ -265,6 +315,16 @@ CREATE TABLE equipment_issue (
 	FOREIGN KEY(captain_id) REFERENCES `member` (person_id)
 );
 
+CREATE TABLE event_plan (
+	event_id INTEGER NOT NULL, 
+	kickoff_time TIME NOT NULL, 
+	vip_price NUMERIC(12, 2), 
+	vip_markup_pct INTEGER NOT NULL, 
+	PRIMARY KEY (event_id), 
+	CHECK (vip_markup_pct BETWEEN 0 AND 200), 
+	FOREIGN KEY(event_id) REFERENCES event (id)
+);
+
 CREATE TABLE event_roster (
 	event_id INTEGER NOT NULL, 
 	member_id INTEGER NOT NULL, 
@@ -274,6 +334,15 @@ CREATE TABLE event_roster (
 	PRIMARY KEY (event_id, member_id), 
 	FOREIGN KEY(event_id) REFERENCES event (id), 
 	FOREIGN KEY(member_id) REFERENCES `member` (person_id)
+);
+
+CREATE TABLE event_ticketing (
+	event_id INTEGER NOT NULL, 
+	capacity INTEGER NOT NULL, 
+	sales_open BOOL NOT NULL, 
+	PRIMARY KEY (event_id), 
+	CHECK (capacity >= 0), 
+	FOREIGN KEY(event_id) REFERENCES event (id)
 );
 
 CREATE TABLE match_result (
@@ -312,6 +381,18 @@ CREATE TABLE sale_line (
 	FOREIGN KEY(item_id) REFERENCES item (id)
 );
 
+CREATE TABLE season_seat (
+	id INTEGER NOT NULL AUTO_INCREMENT, 
+	supporter_id INTEGER NOT NULL, 
+	seat_id INTEGER NOT NULL, 
+	season VARCHAR(9) NOT NULL, 
+	PRIMARY KEY (id), 
+	UNIQUE (seat_id, season), 
+	UNIQUE (supporter_id, season), 
+	FOREIGN KEY(supporter_id) REFERENCES supporter (id), 
+	FOREIGN KEY(seat_id) REFERENCES seat (id)
+);
+
 CREATE TABLE squad_player (
 	squad_id INTEGER NOT NULL, 
 	member_id INTEGER NOT NULL, 
@@ -322,6 +403,50 @@ CREATE TABLE squad_player (
 	UNIQUE (squad_id, shirt_number), 
 	FOREIGN KEY(squad_id) REFERENCES squad (id), 
 	FOREIGN KEY(member_id) REFERENCES `member` (person_id)
+);
+
+CREATE TABLE supporter_payment (
+	id INTEGER NOT NULL AUTO_INCREMENT, 
+	supporter_id INTEGER NOT NULL, 
+	season VARCHAR(9) NOT NULL, 
+	amount NUMERIC(12, 2) NOT NULL, 
+	mpesa_code VARCHAR(12), 
+	status VARCHAR(10) NOT NULL, 
+	created_at DATETIME NOT NULL, 
+	submitted_at DATETIME, 
+	confirmed_by INTEGER, 
+	confirmed_at DATETIME, 
+	PRIMARY KEY (id), 
+	CHECK (status IN ('pending','submitted','confirmed','rejected')), 
+	FOREIGN KEY(supporter_id) REFERENCES supporter (id), 
+	UNIQUE (mpesa_code), 
+	FOREIGN KEY(confirmed_by) REFERENCES app_user (id)
+);
+
+CREATE TABLE supporter_photo (
+	supporter_id INTEGER NOT NULL, 
+	jpeg BLOB(16777216) NOT NULL, 
+	status VARCHAR(10) NOT NULL, 
+	note VARCHAR(120), 
+	uploaded_at DATETIME NOT NULL, 
+	reviewed_by INTEGER, 
+	reviewed_at DATETIME, 
+	PRIMARY KEY (supporter_id), 
+	CHECK (status IN ('pending','approved','rejected')), 
+	FOREIGN KEY(supporter_id) REFERENCES supporter (id), 
+	FOREIGN KEY(reviewed_by) REFERENCES app_user (id)
+);
+
+CREATE TABLE supporter_session (
+	id INTEGER NOT NULL AUTO_INCREMENT, 
+	supporter_id INTEGER NOT NULL, 
+	token_hash VARCHAR(64) NOT NULL, 
+	csrf_token VARCHAR(64) NOT NULL, 
+	created_at DATETIME NOT NULL, 
+	expires_at DATETIME NOT NULL, 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(supporter_id) REFERENCES supporter (id), 
+	UNIQUE (token_hash)
 );
 
 CREATE TABLE ticket_sale (
@@ -349,6 +474,30 @@ CREATE TABLE wage_payment (
 	FOREIGN KEY(contract_id) REFERENCES contract (id)
 );
 
+CREATE TABLE web_order (
+	id INTEGER NOT NULL AUTO_INCREMENT, 
+	ref VARCHAR(12) NOT NULL, 
+	customer_name VARCHAR(80) NOT NULL, 
+	phone VARCHAR(15) NOT NULL, 
+	email VARCHAR(120), 
+	status VARCHAR(20) NOT NULL, 
+	discount NUMERIC(12, 2) NOT NULL, 
+	total NUMERIC(12, 2) NOT NULL, 
+	mpesa_code VARCHAR(12), 
+	created_at DATETIME NOT NULL, 
+	hold_expires_at DATETIME NOT NULL, 
+	confirmed_by INTEGER, 
+	confirmed_at DATETIME, 
+	sale_id INTEGER, 
+	notes VARCHAR(255), 
+	PRIMARY KEY (id), 
+	CHECK (status IN ('pending','payment_submitted','paid','cancelled','expired')), 
+	UNIQUE (ref), 
+	UNIQUE (mpesa_code), 
+	FOREIGN KEY(confirmed_by) REFERENCES app_user (id), 
+	FOREIGN KEY(sale_id) REFERENCES sale (id)
+);
+
 CREATE TABLE equipment_issue_line (
 	id INTEGER NOT NULL AUTO_INCREMENT, 
 	issue_id INTEGER NOT NULL, 
@@ -371,4 +520,93 @@ CREATE TABLE surcharge (
 	PRIMARY KEY (id), 
 	FOREIGN KEY(issue_id) REFERENCES equipment_issue (id), 
 	FOREIGN KEY(member_id) REFERENCES `member` (person_id)
+);
+
+CREATE TABLE ticket (
+	id INTEGER NOT NULL AUTO_INCREMENT, 
+	order_id INTEGER NOT NULL, 
+	event_id INTEGER NOT NULL, 
+	ticket_sale_id INTEGER, 
+	code VARCHAR(12) NOT NULL, 
+	issued_at DATETIME NOT NULL DEFAULT (now()), 
+	used_at DATETIME, 
+	used_by INTEGER, 
+	PRIMARY KEY (id), 
+	FOREIGN KEY(order_id) REFERENCES web_order (id), 
+	FOREIGN KEY(event_id) REFERENCES event (id), 
+	FOREIGN KEY(ticket_sale_id) REFERENCES ticket_sale (id), 
+	UNIQUE (code), 
+	FOREIGN KEY(used_by) REFERENCES app_user (id)
+);
+
+CREATE TABLE web_order_line (
+	id INTEGER NOT NULL AUTO_INCREMENT, 
+	order_id INTEGER NOT NULL, 
+	kind VARCHAR(6) NOT NULL, 
+	item_id INTEGER, 
+	event_id INTEGER, 
+	qty INTEGER NOT NULL, 
+	unit_price NUMERIC(12, 2) NOT NULL, 
+	line_total NUMERIC(12, 2) NOT NULL, 
+	PRIMARY KEY (id), 
+	CHECK (qty > 0), 
+	CHECK (kind IN ('item','ticket')), 
+	FOREIGN KEY(order_id) REFERENCES web_order (id), 
+	FOREIGN KEY(item_id) REFERENCES item (id), 
+	FOREIGN KEY(event_id) REFERENCES event (id)
+);
+
+CREATE TABLE seat_booking (
+	id INTEGER NOT NULL AUTO_INCREMENT, 
+	event_id INTEGER NOT NULL, 
+	seat_id INTEGER NOT NULL, 
+	tier VARCHAR(8) NOT NULL, 
+	supporter_id INTEGER, 
+	order_id INTEGER NOT NULL, 
+	unit_price NUMERIC(12, 2) NOT NULL, 
+	status VARCHAR(6) NOT NULL, 
+	ticket_id INTEGER, 
+	PRIMARY KEY (id), 
+	UNIQUE (event_id, seat_id), 
+	CHECK (tier IN ('season','vip')), 
+	CHECK (status IN ('held','paid')), 
+	FOREIGN KEY(event_id) REFERENCES event (id), 
+	FOREIGN KEY(seat_id) REFERENCES seat (id), 
+	FOREIGN KEY(supporter_id) REFERENCES supporter (id), 
+	FOREIGN KEY(order_id) REFERENCES web_order (id), 
+	FOREIGN KEY(ticket_id) REFERENCES ticket (id)
+);
+
+CREATE TABLE ticket_detail (
+	ticket_id INTEGER NOT NULL, 
+	tier VARCHAR(8) NOT NULL, 
+	seat_id INTEGER, 
+	supporter_id INTEGER, 
+	holder_name VARCHAR(80) NOT NULL, 
+	holder_phone VARCHAR(15) NOT NULL, 
+	qr_secret VARCHAR(64) NOT NULL, 
+	transfers INTEGER NOT NULL, 
+	PRIMARY KEY (ticket_id), 
+	CHECK (tier IN ('general','season','vip')), 
+	FOREIGN KEY(ticket_id) REFERENCES ticket (id), 
+	FOREIGN KEY(seat_id) REFERENCES seat (id), 
+	FOREIGN KEY(supporter_id) REFERENCES supporter (id)
+);
+
+CREATE TABLE ticket_transfer (
+	id INTEGER NOT NULL AUTO_INCREMENT, 
+	ticket_id INTEGER NOT NULL, 
+	from_supporter_id INTEGER NOT NULL, 
+	to_name VARCHAR(80) NOT NULL, 
+	to_phone VARCHAR(15) NOT NULL, 
+	code_hash VARCHAR(64) NOT NULL, 
+	status VARCHAR(10) NOT NULL, 
+	created_at DATETIME NOT NULL, 
+	expires_at DATETIME NOT NULL, 
+	accepted_at DATETIME, 
+	PRIMARY KEY (id), 
+	CHECK (status IN ('pending','accepted','cancelled','expired')), 
+	FOREIGN KEY(ticket_id) REFERENCES ticket (id), 
+	FOREIGN KEY(from_supporter_id) REFERENCES supporter (id), 
+	UNIQUE (code_hash)
 );

@@ -4,6 +4,9 @@ from datetime import date
 import pytest
 
 from app import db, seed
+from app.services import auth as _auth
+
+_auth.BCRYPT_ROUNDS = 4  # fast password hashing in tests
 from app.models import Base
 from app.services import membership
 

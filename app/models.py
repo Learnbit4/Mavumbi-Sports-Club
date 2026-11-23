@@ -1,11 +1,11 @@
 """SQLAlchemy models = the database schema. One shared Person table, one shared ledger."""
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, time
 from decimal import Decimal
 
-from sqlalchemy import (Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer,
-                        Numeric, String, Text, UniqueConstraint, func)
+from sqlalchemy import (Boolean, CheckConstraint, Date, DateTime, ForeignKey, Index, Integer, LargeBinary,
+                        Numeric, String, Text, Time, UniqueConstraint, func)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 MONEY = Numeric(12, 2)
@@ -358,3 +358,212 @@ class PlayerMatchStat(Base):
     red_cards: Mapped[int] = mapped_column(Integer, default=0)
     __table_args__ = (CheckConstraint("minutes BETWEEN 0 AND 240 AND scored >= 0 AND assists >= 0 "
                                       "AND yellow_cards BETWEEN 0 AND 2 AND red_cards BETWEEN 0 AND 1"),)
+
+
+# ---------------------------------------------------------------- fan web orders
+class EventTicketing(Base):
+    """Opts an event into ticket sales and caps attendance. Capacity is shared with door sales."""
+    __tablename__ = "event_ticketing"
+    event_id: Mapped[int] = mapped_column(ForeignKey("event.id"), primary_key=True)
+    capacity: Mapped[int] = mapped_column(Integer)
+    sales_open: Mapped[bool] = mapped_column(Boolean, default=True)
+    __table_args__ = (CheckConstraint("capacity >= 0"),)
+
+
+class WebOrder(Base):
+    """A guest order. Nothing is sold, and no stock moves, until staff confirm the M-Pesa payment."""
+    __tablename__ = "web_order"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ref: Mapped[str] = mapped_column(String(12), unique=True)
+    customer_name: Mapped[str] = mapped_column(String(80))
+    phone: Mapped[str] = mapped_column(String(15), index=True)
+    email: Mapped[str | None] = mapped_column(String(120))
+    status: Mapped[str] = mapped_column(String(20), default="pending")
+    discount: Mapped[Decimal] = mapped_column(MONEY, default=0)
+    total: Mapped[Decimal] = mapped_column(MONEY)
+    mpesa_code: Mapped[str | None] = mapped_column(String(12), unique=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime)            # naive UTC
+    hold_expires_at: Mapped[datetime] = mapped_column(DateTime)       # naive UTC
+    confirmed_by: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    sale_id: Mapped[int | None] = mapped_column(ForeignKey("sale.id"))
+    notes: Mapped[str | None] = mapped_column(String(255))
+    lines: Mapped[list[WebOrderLine]] = relationship(back_populates="order", order_by="WebOrderLine.id")
+    __table_args__ = (CheckConstraint("status IN ('pending','payment_submitted','paid','cancelled','expired')"),)
+
+
+class WebOrderLine(Base):
+    __tablename__ = "web_order_line"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("web_order.id"), index=True)
+    kind: Mapped[str] = mapped_column(String(6))
+    item_id: Mapped[int | None] = mapped_column(ForeignKey("item.id"))
+    event_id: Mapped[int | None] = mapped_column(ForeignKey("event.id"))
+    qty: Mapped[int] = mapped_column(Integer)
+    unit_price: Mapped[Decimal] = mapped_column(MONEY)
+    line_total: Mapped[Decimal] = mapped_column(MONEY)
+    order: Mapped[WebOrder] = relationship(back_populates="lines")
+    __table_args__ = (CheckConstraint("qty > 0"), CheckConstraint("kind IN ('item','ticket')"))
+
+
+class Ticket(Base):
+    """One admission. The code is the credential: random, unique, single-use."""
+    __tablename__ = "ticket"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    order_id: Mapped[int] = mapped_column(ForeignKey("web_order.id"), index=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("event.id"), index=True)
+    ticket_sale_id: Mapped[int | None] = mapped_column(ForeignKey("ticket_sale.id"))
+    code: Mapped[str] = mapped_column(String(12), unique=True)
+    issued_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+    used_at: Mapped[datetime | None] = mapped_column(DateTime)
+    used_by: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+
+
+# ---------------------------------------------------------------- catalogue
+class ItemSport(Base):
+    """Tags a store item with the game it belongs to and a category. Items with no row are club-wide."""
+    __tablename__ = "item_sport"
+    item_id: Mapped[int] = mapped_column(ForeignKey("item.id"), primary_key=True)
+    sport_id: Mapped[int] = mapped_column(ForeignKey("sport.id"), index=True)
+    category: Mapped[str] = mapped_column(String(20))
+    __table_args__ = (CheckConstraint("category IN ('Equipment','Apparel','Protective','Accessories')"),)
+
+
+# ---------------------------------------------------------------- supporters, seating, VIP, tickets (v3)
+class ItemWebHidden(Base):
+    """A row here means the item is hidden from the website (it can still be sold at the counter)."""
+    __tablename__ = "item_web_hidden"
+    item_id: Mapped[int] = mapped_column(ForeignKey("item.id"), primary_key=True)
+    hidden_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class Seat(Base):
+    """One stadium. 'supporter' seats are given out as season seats; 'vip' seats are sold per match."""
+    __tablename__ = "seat"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    section: Mapped[str] = mapped_column(String(30))
+    row_label: Mapped[str] = mapped_column(String(6))
+    number: Mapped[int] = mapped_column(Integer)
+    tier: Mapped[str] = mapped_column(String(10))
+    __table_args__ = (UniqueConstraint("section", "row_label", "number"), CheckConstraint("tier IN ('supporter','vip')"))
+
+
+class Supporter(Base):
+    __tablename__ = "supporter"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    full_name: Mapped[str] = mapped_column(String(80))
+    phone: Mapped[str] = mapped_column(String(15), unique=True)
+    email: Mapped[str | None] = mapped_column(String(120))
+    password_hash: Mapped[str] = mapped_column(String(100))
+    status: Mapped[str] = mapped_column(String(12), default="registered")
+    supporter_no: Mapped[str | None] = mapped_column(String(12), unique=True)
+    season: Mapped[str | None] = mapped_column(String(9))
+    adult_confirmed_at: Mapped[datetime] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    activated_at: Mapped[datetime | None] = mapped_column(DateTime)
+    activated_by: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    failed_logins: Mapped[int] = mapped_column(Integer, default=0)
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime)
+    __table_args__ = (CheckConstraint("status IN ('registered','active','suspended')"),)
+
+
+class SupporterPhoto(Base):
+    __tablename__ = "supporter_photo"
+    supporter_id: Mapped[int] = mapped_column(ForeignKey("supporter.id"), primary_key=True)
+    jpeg: Mapped[bytes] = mapped_column(LargeBinary(length=2**24))
+    status: Mapped[str] = mapped_column(String(10), default="pending")
+    note: Mapped[str | None] = mapped_column(String(120))
+    uploaded_at: Mapped[datetime] = mapped_column(DateTime)
+    reviewed_by: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    __table_args__ = (CheckConstraint("status IN ('pending','approved','rejected')"),)
+
+
+class SupporterPayment(Base):
+    """The registration fee (Ksh 1,200). The supporter ID is issued only after staff confirm it."""
+    __tablename__ = "supporter_payment"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    supporter_id: Mapped[int] = mapped_column(ForeignKey("supporter.id"), index=True)
+    season: Mapped[str] = mapped_column(String(9))
+    amount: Mapped[Decimal] = mapped_column(MONEY)
+    mpesa_code: Mapped[str | None] = mapped_column(String(12), unique=True)
+    status: Mapped[str] = mapped_column(String(10), default="pending")
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    submitted_at: Mapped[datetime | None] = mapped_column(DateTime)
+    confirmed_by: Mapped[int | None] = mapped_column(ForeignKey("app_user.id"))
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime)
+    __table_args__ = (CheckConstraint("status IN ('pending','submitted','confirmed','rejected')"),)
+
+
+class SupporterSession(Base):
+    __tablename__ = "supporter_session"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    supporter_id: Mapped[int] = mapped_column(ForeignKey("supporter.id"), index=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    csrf_token: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class SeasonSeat(Base):
+    __tablename__ = "season_seat"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    supporter_id: Mapped[int] = mapped_column(ForeignKey("supporter.id"))
+    seat_id: Mapped[int] = mapped_column(ForeignKey("seat.id"))
+    season: Mapped[str] = mapped_column(String(9))
+    __table_args__ = (UniqueConstraint("seat_id", "season"), UniqueConstraint("supporter_id", "season"))
+
+
+class EventPlan(Base):
+    """Kickoff time (drives the QR window) and VIP pricing. VIP seats come from the 'vip' seats of the stadium."""
+    __tablename__ = "event_plan"
+    event_id: Mapped[int] = mapped_column(ForeignKey("event.id"), primary_key=True)
+    kickoff_time: Mapped[time] = mapped_column(Time)
+    vip_price: Mapped[Decimal | None] = mapped_column(MONEY)           # supporter price
+    vip_markup_pct: Mapped[int] = mapped_column(Integer, default=25)    # non-supporters pay this much more
+    __table_args__ = (CheckConstraint("vip_markup_pct BETWEEN 0 AND 200"),)
+
+
+class SeatBooking(Base):
+    """A seat held (unpaid order) or sold (paid) for one match. One booking per seat per match."""
+    __tablename__ = "seat_booking"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = mapped_column(ForeignKey("event.id"), index=True)
+    seat_id: Mapped[int] = mapped_column(ForeignKey("seat.id"))
+    tier: Mapped[str] = mapped_column(String(8))
+    supporter_id: Mapped[int | None] = mapped_column(ForeignKey("supporter.id"))
+    order_id: Mapped[int] = mapped_column(ForeignKey("web_order.id"), index=True)
+    unit_price: Mapped[Decimal] = mapped_column(MONEY)
+    status: Mapped[str] = mapped_column(String(6), default="held")
+    ticket_id: Mapped[int | None] = mapped_column(ForeignKey("ticket.id"))
+    __table_args__ = (UniqueConstraint("event_id", "seat_id"), CheckConstraint("tier IN ('season','vip')"),
+                      CheckConstraint("status IN ('held','paid')"))
+
+
+class TicketDetail(Base):
+    """Who holds a ticket now, which seat, and the secret that signs its rotating QR code."""
+    __tablename__ = "ticket_detail"
+    ticket_id: Mapped[int] = mapped_column(ForeignKey("ticket.id"), primary_key=True)
+    tier: Mapped[str] = mapped_column(String(8), default="general")
+    seat_id: Mapped[int | None] = mapped_column(ForeignKey("seat.id"))
+    supporter_id: Mapped[int | None] = mapped_column(ForeignKey("supporter.id"))
+    holder_name: Mapped[str] = mapped_column(String(80))
+    holder_phone: Mapped[str] = mapped_column(String(15), index=True)
+    qr_secret: Mapped[str] = mapped_column(String(64))
+    transfers: Mapped[int] = mapped_column(Integer, default=0)
+    __table_args__ = (CheckConstraint("tier IN ('general','season','vip')"),)
+
+
+class TicketTransfer(Base):
+    __tablename__ = "ticket_transfer"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    ticket_id: Mapped[int] = mapped_column(ForeignKey("ticket.id"), index=True)
+    from_supporter_id: Mapped[int] = mapped_column(ForeignKey("supporter.id"))
+    to_name: Mapped[str] = mapped_column(String(80))
+    to_phone: Mapped[str] = mapped_column(String(15))
+    code_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    status: Mapped[str] = mapped_column(String(10), default="pending")
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime)
+    __table_args__ = (CheckConstraint("status IN ('pending','accepted','cancelled','expired')"),)

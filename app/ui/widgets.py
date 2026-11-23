@@ -53,7 +53,15 @@ class DataTable(QTableWidget):
             return None
 
 
-def guarded(parent, fn, ok_msg: str | None = None) -> bool:
+def _selected_text(self, col: int = 0):
+    row = self.currentRow()
+    return None if row < 0 or self.item(row, col) is None else self.item(row, col).text()
+
+
+DataTable.selected_text = _selected_text
+
+
+def guarded(parent, fn, ok_msg=None) -> bool:
     """Run fn(); show business-rule errors as warnings, unexpected ones as a critical box. True on success."""
     try:
         fn()
@@ -65,7 +73,7 @@ def guarded(parent, fn, ok_msg: str | None = None) -> bool:
         QMessageBox.critical(parent, "Unexpected error", f"{type(e).__name__}: {e}\n\nNothing was saved.")
         return False
     if ok_msg:
-        QMessageBox.information(parent, "Done", ok_msg)
+        QMessageBox.information(parent, "Done", ok_msg() if callable(ok_msg) else ok_msg)
     return True
 
 

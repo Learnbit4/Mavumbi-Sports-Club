@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b6b3a">
+<meta name="description" content="Buy Mavumbi Sports Club match tickets, join the Club Supporters and shop official gear.">
+<title>Mavumbi Sports Club | Tickets, Supporters &amp; Shop</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cpath d='M32 3 8 11v20c0 14 10 25 24 30 14-5 24-16 24-30V11z' fill='%230b6b3a'/%3E%3Ctext x='32' y='41' font-size='28' font-weight='700' text-anchor='middle' fill='white' font-family='Arial'%3EM%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body id="top">
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav">
+  <div class="container nav-in">
+    <a class="brand" href="#top" aria-label="Home">
+      <svg class="crest" viewBox="0 0 64 64" aria-hidden="true"><path d="M32 3 8 11v20c0 14 10 25 24 30 14-5 24-16 24-30V11z" fill="currentColor"/><path d="M32 3 8 11v20c0 14 10 25 24 30 14-5 24-16 24-30V11z" fill="none" stroke="#c9a227" stroke-width="3"/><text x="32" y="41" font-size="26" font-weight="800" text-anchor="middle" fill="#fff" font-family="Arial,sans-serif">M</text></svg>
+      <span id="club" class="club-name">Mavumbi Sports Club</span>
+    </a>
+    <nav class="links" aria-label="Main">
+      <a href="#matches">Matches</a><a href="#supporter">Supporters</a><a href="#shop">Shop</a><a href="#my-ticket">My tickets</a>
+    </nav>
+    <a class="cart-pill" href="#basket-box" aria-label="Go to basket">Basket <span id="cart-count" class="count">0</span></a>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="container hero-in">
+    <div class="hero-copy">
+      <p class="eyebrow light">Matchday starts here</p>
+      <h1>Be there when <span class="club-name">Mavumbi Sports Club</span> play</h1>
+      <p class="lead">Buy your match tickets in minutes, pay with M-Pesa, and walk in with a live QR on your phone. No account needed.</p>
+      <div class="cta">
+        <a class="btn btn-gold" href="#matches">Get tickets</a>
+        <a class="btn btn-ghost" href="#supporter">Become a supporter</a>
+      </div>
+    </div>
+    <aside class="next-card" aria-label="Next match"><div id="next-match"><p class="muted-light">Loading fixtures…</p></div></aside>
+  </div>
+</section>
+
+<div class="trust">
+  <ul class="container trust-in">
+    <li><strong>No account needed</strong><span>Buy a ticket as a guest</span></li>
+    <li><strong>Pay with M-Pesa</strong><span>Confirmed by club staff</span></li>
+    <li><strong>Live entry QR</strong><span>Opens 72 hours before kickoff</span></li>
+    <li><strong>Official club shop</strong><span>Gear for 15 sports</span></li>
+  </ul>
+</div>
+
+<main id="main" class="container layout">
+  <div class="content">
+
+    <section id="matches" class="block">
+      <header class="block-head"><p class="eyebrow">Fixtures</p><h2>Match tickets</h2><p class="sub">Choose your match. General entry is open to everyone; VIP seats and your own season seat are there if you want more.</p></header>
+      <div id="events" class="grid grid-events"><p class="muted">Loading…</p></div>
+      <ol class="how">
+        <li><strong>Pick your tickets</strong><span>Add them to your basket.</span></li>
+        <li><strong>Pay by M-Pesa</strong><span>Send the exact total and enter the code.</span></li>
+        <li><strong>We confirm it</strong><span>Club staff check your payment.</span></li>
+        <li><strong>Show your QR</strong><span>It unlocks 72 hours before kickoff.</span></li>
+      </ol>
+    </section>
+
+    <section id="supporter" class="block supporter">
+      <header class="block-head"><p class="eyebrow">Club Supporters</p><h2>Join the supporters. Own your seat.</h2></header>
+      <div id="sup-pitch" class="pitch">
+        <p class="price-line"><strong>Ksh <span id="fee">1,200</span></strong> for the season</p>
+        <ul class="perks">
+          <li><strong>Your own seat for the whole season</strong><span>The same exact seat at every home match, guaranteed.</span></li>
+          <li><strong>Cheaper VIP seats</strong><span>Non-supporters pay more for VIP.</span></li>
+          <li><strong>Send a friend in your place</strong><span>Transfer your ticket if you cannot attend a match you booked.</span></li>
+          <li><strong>Your Club Supporter ID</strong><span>A card with your photo and name.</span></li>
+        </ul>
+      </div>
+      <div id="sup-body" class="panel"><p class="muted">Loading…</p></div>
+    </section>
+
+    <section id="shop" class="block">
+      <header class="block-head"><p class="eyebrow">Official shop</p><h2>Sports gear &amp; merchandise</h2><p class="sub">Equipment, kit and accessories for all 15 games, plus club merchandise.</p></header>
+      <div class="filters">
+        <label>Game <select id="sport-filter"><option value="all">All games</option></select></label>
+        <label>Category <select id="cat-filter"><option value="all">All categories</option></select></label>
+      </div>
+      <div id="merch"><p class="muted">Loading…</p></div>
+    </section>
+
+    <section id="done" class="block" hidden></section>
+
+    <section id="find-order" class="block">
+      <header class="block-head"><p class="eyebrow">Already ordered?</p><h2>Find my order</h2></header>
+      <form id="lookup" class="panel form-row">
+        <label>Order reference <input name="ref" required placeholder="MVB-XXXXXXXX" maxlength="16"></label>
+        <label>Phone number used <input name="phone" required inputmode="tel"></label>
+        <button type="submit" class="btn btn-primary">Look up</button>
+      </form>
+      <div id="order"></div>
+    </section>
+
+    <section id="my-ticket" class="block">
+      <header class="block-head"><p class="eyebrow">At the gate</p><h2>My ticket</h2></header>
+      <form id="ticket-form" class="panel form-row">
+        <label>Ticket reference <input name="code" required maxlength="16" placeholder="10-character code" autocomplete="off"></label>
+        <label>Phone number on the ticket <input name="phone" required inputmode="tel"></label>
+        <button type="submit" class="btn btn-primary">Show my ticket</button>
+      </form>
+      <div id="ticket-out"></div>
+      <h3 class="subhead">Were you sent a ticket by a friend?</h3>
+      <form id="claim-form" class="panel form-row">
+        <label>Transfer code <input name="transfer_code" required maxlength="16" autocomplete="off"></label>
+        <label>Your phone number <input name="phone" required inputmode="tel"></label>
+        <label>Your name <input name="name" maxlength="80"></label>
+        <button type="submit" class="btn btn-primary">Claim my ticket</button>
+      </form>
+      <div id="claim-out"></div>
+    </section>
+  </div>
+
+  <aside id="basket-box" class="basket" aria-label="Your basket">
+    <h2>Your basket</h2>
+    <ul id="lines" class="lines"></ul>
+    <p class="empty" id="basket-empty">Your basket is empty. Add tickets or gear to get started.</p>
+    <div class="total-row"><span>Estimated total</span><strong id="total">Ksh 0.00</strong></div>
+    <p class="fine">The final total is confirmed when you place the order.</p>
+    <form id="checkout" autocomplete="on">
+      <div id="guest-fields">
+        <label>Full name <input name="name" minlength="2" maxlength="80" autocomplete="name"></label>
+        <label>M-Pesa phone number <input name="phone" inputmode="tel" placeholder="0712 345 678" autocomplete="tel"></label>
+        <label>Email (optional) <input name="email" type="email" maxlength="120" autocomplete="email"></label>
+      </div>
+      <p id="as-supporter" class="muted" hidden></p>
+      <button type="submit" class="btn btn-primary btn-block">Place order</button>
+    </form>
+    <p id="msg" role="alert" class="error"></p>
+  </aside>
+</main>
+
+<a id="basket-bar" class="fab" href="#basket-box" hidden><span id="fab-text">View basket</span><strong id="fab-total"></strong></a>
+
+<footer class="foot">
+  <div class="container foot-in">
+    <div><strong class="club-name">Mavumbi Sports Club</strong><p>Matchday tickets, supporter membership and official gear.</p></div>
+    <div><strong>Need help?</strong><p>Ask club staff, or look up your order and ticket on this page.</p></div>
+    <div class="legal"><strong>Your data</strong><p>We keep your name, phone number and (optional) email only to run your order, membership and tickets. Supporter photos are seen only by you and club staff, and are used for your Supporter ID and for checking identity at the gate. Your M-Pesa code is checked by club staff before anything is confirmed.</p></div>
+  </div>
+</footer>
+<script src="/static/app.js"></script>
+<script src="/static/supporter.js"></script>
+</body>
+</html>

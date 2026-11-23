@@ -1,6 +1,6 @@
 .env
 *.db
-mavumbi.log
+*.log
 __pycache__/
 .pytest_cache/
 dist/
@@ -8,4 +8,5 @@ build/
 .venv/
 venv/
 .idea/
-*.log
+tests/frontend/node_modules/
+tests/frontend/api.json

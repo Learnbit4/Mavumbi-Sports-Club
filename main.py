@@ -7,14 +7,14 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 from app import db
 from app.ui.login import LoginDialog
 from app.ui.main_window import MainWindow
+from app.ui.theme import apply_dark_theme
 
-STYLE = "QWidget{font-size:13px} QPushButton{padding:6px 12px} QTableWidget{gridline-color:#ddd}"
 
 
 def main() -> int:
     logging.basicConfig(filename="mavumbi.log", level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     app = QApplication(sys.argv)
-    app.setStyleSheet(STYLE)
+    apply_dark_theme(app)
     try:
         db.get_engine().connect().close()
     except Exception as e:  # noqa: BLE001

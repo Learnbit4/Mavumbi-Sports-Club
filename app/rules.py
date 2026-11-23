@@ -4,6 +4,7 @@ All money is Decimal rounded half-up to cents. Never use float for money.
 """
 from __future__ import annotations
 
+import re
 from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Iterable
@@ -96,3 +97,35 @@ def match_outcome(score_for: int, score_against: int) -> str:
 def league_points(wins: int, draws: int) -> int:
     """Football convention: 3 for a win, 1 for a draw. Shown as 'Pts' only; other sports may differ."""
     return 3 * wins + draws
+
+
+def normalize_phone(raw: str) -> str:
+    """Kenyan mobile number -> canonical 2547XXXXXXXX / 2541XXXXXXXX. Raises ValueError if not valid."""
+    digits = re.sub(r"[\s\-()]", "", raw or "")
+    if digits.startswith("+"):
+        digits = digits[1:]
+    if re.fullmatch(r"0[17]\d{8}", digits):
+        digits = "254" + digits[1:]
+    if not re.fullmatch(r"254[17]\d{8}", digits):
+        raise ValueError("Enter a valid Kenyan mobile number, e.g. 0712345678")
+    return digits
+
+
+# ---- supporters, seasons and VIP pricing
+SUPPORTER_FEE = Decimal("1200")
+DEFAULT_VIP_MARKUP_PCT = 25          # non-supporters pay this much more for VIP
+QR_RELEASE_HOURS = 72                # entry QR unlocks this long before kickoff
+QR_CLOSE_HOURS_AFTER = 4             # and stops working this long after kickoff
+TRANSFER_CUTOFF_HOURS = 2            # no transfers in the last 2 hours before kickoff
+
+
+def season_for(d: date) -> str:
+    """Season runs 1 July to 30 June: 2026-11-18 -> '2026/27', 2027-03-01 -> '2026/27'."""
+    start = d.year if d.month >= 7 else d.year - 1
+    return f"{start}/{(start + 1) % 100:02d}"
+
+
+def vip_prices(supporter_price, markup_pct: int = DEFAULT_VIP_MARKUP_PCT) -> tuple[Decimal, Decimal]:
+    """(supporter price, public price). Non-supporters pay markup_pct% more."""
+    sp = money(supporter_price)
+    return sp, money(sp * (100 + markup_pct) / 100)

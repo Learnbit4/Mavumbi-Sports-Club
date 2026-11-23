@@ -1,0 +1,1 @@
+{ "name": "mavumbi-frontend-tests", "private": true, "scripts": { "test": "python make_fixture.py && node test.js" }, "devDependencies": { "jsdom": "^26.0.0" } }

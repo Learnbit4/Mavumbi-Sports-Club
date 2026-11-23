@@ -44,6 +44,16 @@ Generated from `app/models.py` by `python manage.py data-dictionary`.
 | id | INTEGER | no | PK |  |
 | name | VARCHAR(40) | no | UNIQUE |  |
 
+## `seat`
+
+| Column | Type | Null | Key | Default |
+|---|---|---|---|---|
+| id | INTEGER | no | PK |  |
+| section | VARCHAR(30) | no |  |  |
+| row_label | VARCHAR(6) | no |  |  |
+| number | INTEGER | no |  |  |
+| tier | VARCHAR(10) | no |  |  |
+
 ## `sponsor`
 
 | Column | Type | Null | Key | Default |
@@ -64,6 +74,13 @@ Generated from `app/models.py` by `python manage.py data-dictionary`.
 | role | VARCHAR(10) | no |  |  |
 | person_id | INTEGER | yes | FK -> person |  |
 | active | BOOLEAN | no |  | yes |
+
+## `item_web_hidden`
+
+| Column | Type | Null | Key | Default |
+|---|---|---|---|---|
+| item_id | INTEGER | no | PK |  |
+| hidden_at | DATETIME | no |  | yes |
 
 ## `member`
 
@@ -161,6 +178,14 @@ Generated from `app/models.py` by `python manage.py data-dictionary`.
 | expected_return | DATE | yes |  |  |
 | cleared_on | DATE | yes |  |  |
 
+## `item_sport`
+
+| Column | Type | Null | Key | Default |
+|---|---|---|---|---|
+| item_id | INTEGER | no | PK |  |
+| sport_id | INTEGER | no | FK -> sport |  |
+| category | VARCHAR(20) | no |  |  |
+
 ## `ledger_entry`
 
 | Column | Type | Null | Key | Default |
@@ -228,6 +253,25 @@ Generated from `app/models.py` by `python manage.py data-dictionary`.
 | sport_id | INTEGER | no | FK -> sport |  |
 | season | VARCHAR(9) | no |  |  |
 
+## `supporter`
+
+| Column | Type | Null | Key | Default |
+|---|---|---|---|---|
+| id | INTEGER | no | PK |  |
+| full_name | VARCHAR(80) | no |  |  |
+| phone | VARCHAR(15) | no | UNIQUE |  |
+| email | VARCHAR(120) | yes |  |  |
+| password_hash | VARCHAR(100) | no |  |  |
+| status | VARCHAR(12) | no |  | yes |
+| supporter_no | VARCHAR(12) | yes | UNIQUE |  |
+| season | VARCHAR(9) | yes |  |  |
+| adult_confirmed_at | DATETIME | no |  |  |
+| created_at | DATETIME | no |  |  |
+| activated_at | DATETIME | yes |  |  |
+| activated_by | INTEGER | yes | FK -> app_user |  |
+| failed_logins | INTEGER | no |  | yes |
+| locked_until | DATETIME | yes |  |  |
+
 ## `equipment_issue`
 
 | Column | Type | Null | Key | Default |
@@ -238,6 +282,15 @@ Generated from `app/models.py` by `python manage.py data-dictionary`.
 | issued_at | DATETIME | no |  | yes |
 | returned_at | DATETIME | yes |  |  |
 
+## `event_plan`
+
+| Column | Type | Null | Key | Default |
+|---|---|---|---|---|
+| event_id | INTEGER | no | PK |  |
+| kickoff_time | TIME | no |  |  |
+| vip_price | NUMERIC(12, 2) | yes |  |  |
+| vip_markup_pct | INTEGER | no |  | yes |
+
 ## `event_roster`
 
 | Column | Type | Null | Key | Default |
@@ -247,6 +300,14 @@ Generated from `app/models.py` by `python manage.py data-dictionary`.
 | is_captain | BOOLEAN | no |  | yes |
 | fee_amount | NUMERIC(12, 2) | no |  | yes |
 | fee_paid_on | DATE | yes |  |  |
+
+## `event_ticketing`
+
+| Column | Type | Null | Key | Default |
+|---|---|---|---|---|
+| event_id | INTEGER | no | PK |  |
+| capacity | INTEGER | no |  |  |
+| sales_open | BOOLEAN | no |  | yes |
 
 ## `match_result`
 
@@ -279,6 +340,15 @@ Generated from `app/models.py` by `python manage.py data-dictionary`.
 | unit_price | NUMERIC(12, 2) | no |  |  |
 | line_total | NUMERIC(12, 2) | no |  |  |
 
+## `season_seat`
+
+| Column | Type | Null | Key | Default |
+|---|---|---|---|---|
+| id | INTEGER | no | PK |  |
+| supporter_id | INTEGER | no | FK -> supporter |  |
+| seat_id | INTEGER | no | FK -> seat |  |
+| season | VARCHAR(9) | no |  |  |
+
 ## `squad_player`
 
 | Column | Type | Null | Key | Default |
@@ -288,6 +358,44 @@ Generated from `app/models.py` by `python manage.py data-dictionary`.
 | shirt_number | INTEGER | yes |  |  |
 | position | VARCHAR(30) | yes |  |  |
 | joined_on | DATE | no |  |  |
+
+## `supporter_payment`
+
+| Column | Type | Null | Key | Default |
+|---|---|---|---|---|
+| id | INTEGER | no | PK |  |
+| supporter_id | INTEGER | no | FK -> supporter |  |
+| season | VARCHAR(9) | no |  |  |
+| amount | NUMERIC(12, 2) | no |  |  |
+| mpesa_code | VARCHAR(12) | yes | UNIQUE |  |
+| status | VARCHAR(10) | no |  | yes |
+| created_at | DATETIME | no |  |  |
+| submitted_at | DATETIME | yes |  |  |
+| confirmed_by | INTEGER | yes | FK -> app_user |  |
+| confirmed_at | DATETIME | yes |  |  |
+
+## `supporter_photo`
+
+| Column | Type | Null | Key | Default |
+|---|---|---|---|---|
+| supporter_id | INTEGER | no | PK |  |
+| jpeg | BLOB | no |  |  |
+| status | VARCHAR(10) | no |  | yes |
+| note | VARCHAR(120) | yes |  |  |
+| uploaded_at | DATETIME | no |  |  |
+| reviewed_by | INTEGER | yes | FK -> app_user |  |
+| reviewed_at | DATETIME | yes |  |  |
+
+## `supporter_session`
+
+| Column | Type | Null | Key | Default |
+|---|---|---|---|---|
+| id | INTEGER | no | PK |  |
+| supporter_id | INTEGER | no | FK -> supporter |  |
+| token_hash | VARCHAR(64) | no | UNIQUE |  |
+| csrf_token | VARCHAR(64) | no |  |  |
+| created_at | DATETIME | no |  |  |
+| expires_at | DATETIME | no |  |  |
 
 ## `ticket_sale`
 
@@ -311,6 +419,26 @@ Generated from `app/models.py` by `python manage.py data-dictionary`.
 | amount | NUMERIC(12, 2) | no |  |  |
 | paid_on | DATE | no |  |  |
 
+## `web_order`
+
+| Column | Type | Null | Key | Default |
+|---|---|---|---|---|
+| id | INTEGER | no | PK |  |
+| ref | VARCHAR(12) | no | UNIQUE |  |
+| customer_name | VARCHAR(80) | no |  |  |
+| phone | VARCHAR(15) | no |  |  |
+| email | VARCHAR(120) | yes |  |  |
+| status | VARCHAR(20) | no |  | yes |
+| discount | NUMERIC(12, 2) | no |  | yes |
+| total | NUMERIC(12, 2) | no |  |  |
+| mpesa_code | VARCHAR(12) | yes | UNIQUE |  |
+| created_at | DATETIME | no |  |  |
+| hold_expires_at | DATETIME | no |  |  |
+| confirmed_by | INTEGER | yes | FK -> app_user |  |
+| confirmed_at | DATETIME | yes |  |  |
+| sale_id | INTEGER | yes | FK -> sale |  |
+| notes | VARCHAR(255) | yes |  |  |
+
 ## `equipment_issue_line`
 
 | Column | Type | Null | Key | Default |
@@ -332,3 +460,71 @@ Generated from `app/models.py` by `python manage.py data-dictionary`.
 | member_id | INTEGER | no | FK -> member |  |
 | amount | NUMERIC(12, 2) | no |  |  |
 | paid_on | DATE | yes |  |  |
+
+## `ticket`
+
+| Column | Type | Null | Key | Default |
+|---|---|---|---|---|
+| id | INTEGER | no | PK |  |
+| order_id | INTEGER | no | FK -> web_order |  |
+| event_id | INTEGER | no | FK -> event |  |
+| ticket_sale_id | INTEGER | yes | FK -> ticket_sale |  |
+| code | VARCHAR(12) | no | UNIQUE |  |
+| issued_at | DATETIME | no |  | yes |
+| used_at | DATETIME | yes |  |  |
+| used_by | INTEGER | yes | FK -> app_user |  |
+
+## `web_order_line`
+
+| Column | Type | Null | Key | Default |
+|---|---|---|---|---|
+| id | INTEGER | no | PK |  |
+| order_id | INTEGER | no | FK -> web_order |  |
+| kind | VARCHAR(6) | no |  |  |
+| item_id | INTEGER | yes | FK -> item |  |
+| event_id | INTEGER | yes | FK -> event |  |
+| qty | INTEGER | no |  |  |
+| unit_price | NUMERIC(12, 2) | no |  |  |
+| line_total | NUMERIC(12, 2) | no |  |  |
+
+## `seat_booking`
+
+| Column | Type | Null | Key | Default |
+|---|---|---|---|---|
+| id | INTEGER | no | PK |  |
+| event_id | INTEGER | no | FK -> event |  |
+| seat_id | INTEGER | no | FK -> seat |  |
+| tier | VARCHAR(8) | no |  |  |
+| supporter_id | INTEGER | yes | FK -> supporter |  |
+| order_id | INTEGER | no | FK -> web_order |  |
+| unit_price | NUMERIC(12, 2) | no |  |  |
+| status | VARCHAR(6) | no |  | yes |
+| ticket_id | INTEGER | yes | FK -> ticket |  |
+
+## `ticket_detail`
+
+| Column | Type | Null | Key | Default |
+|---|---|---|---|---|
+| ticket_id | INTEGER | no | PK |  |
+| tier | VARCHAR(8) | no |  | yes |
+| seat_id | INTEGER | yes | FK -> seat |  |
+| supporter_id | INTEGER | yes | FK -> supporter |  |
+| holder_name | VARCHAR(80) | no |  |  |
+| holder_phone | VARCHAR(15) | no |  |  |
+| qr_secret | VARCHAR(64) | no |  |  |
+| transfers | INTEGER | no |  | yes |
+
+## `ticket_transfer`
+
+| Column | Type | Null | Key | Default |
+|---|---|---|---|---|
+| id | INTEGER | no | PK |  |
+| ticket_id | INTEGER | no | FK -> ticket |  |
+| from_supporter_id | INTEGER | no | FK -> supporter |  |
+| to_name | VARCHAR(80) | no |  |  |
+| to_phone | VARCHAR(15) | no |  |  |
+| code_hash | VARCHAR(64) | no | UNIQUE |  |
+| status | VARCHAR(10) | no |  | yes |
+| created_at | DATETIME | no |  |  |
+| expires_at | DATETIME | no |  |  |
+| accepted_at | DATETIME | yes |  |  |

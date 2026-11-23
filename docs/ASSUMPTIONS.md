@@ -4,9 +4,9 @@ The case study is silent or ambiguous on these points. Each is a decision; chang
 
 | # | Gap | Decision | Where |
 |---|---|---|---|
-| 1 | Equipment loaned to teams is not in the store price list | Separate `equipment` table with sport, market value, quantities. **Market values are SAMPLE figures:  | `seed.py` |
+| 1 | Equipment loaned to teams is not in the store price list | Separate `equipment` table with sport, market value, quantities. **Market values are SAMPLE figures: replace with real prices** | `seed.py` |
 | 2 | "Total income" undefined | Gross = membership + store sales + merchandise + facilitation + surcharges + tickets + sponsorship. Net = gross minus patron commission | `ledger.summary` |
-| 3 | Fan, jersey, ticket and sponsor income  | Added as extra ledger categories. Fan merchandise prices are SAMPLE values | `store`, `events`, `commercial` |
+| 3 | Fan, jersey, ticket and sponsor income is not in the case study | Added as extra ledger categories (scope extension chosen by the project owner). Fan merchandise prices are SAMPLE values | `store`, `events`, `commercial` |
 | 4 | Surcharge split rule | Equal split across the event's whole team including the captain; leftover cents go to the captain | `rules.split_evenly` |
 | 5 | Lost vs damaged equipment | Both are written off the club's quantity and both are surcharged at market value + 10% | `equipment.return_issue` |
 | 6 | Surcharge income timing | Booked when the member pays, not when charged | `equipment.pay_surcharge` |
@@ -28,6 +28,35 @@ The case study is silent or ambiguous on these points. Each is a decision; chang
 | 22 | Injuries | An open injury (not cleared on the event date) blocks selection for that event | `events.set_roster` |
 | 23 | League points | 3 for a win, 1 for a draw, labelled "Pts (3-1-0)". Other sports may score differently | `rules.league_points` |
 | 24 | Squad membership | Not enforced against a member's 3 chosen games or against contracts; a squad is an organising list | `football.add_to_squad` |
+| 25 | Fan accounts | None: guest checkout. A guest is identified by order reference + phone number; guests are not stored as Person records | `webshop.get_order` |
+| 26 | Payment | Manual M-Pesa: fan enters the code, staff verify it against the statement and must key in the exact amount received | `webshop.confirm_payment` |
+| 27 | Reservations | Stock and tickets are reserved (not sold) for 24 h after ordering, 48 h after a code is submitted; stock moves only on confirmation | `webshop.HOLD_HOURS` |
+| 28 | Abuse limits | Max 3 open unpaid orders per phone; max 20 of one product, 10 of one event's tickets, 10 lines per order | `webshop` constants |
+| 29 | Fan pricing | Fan merchandise follows the same 5%-above-Ksh-10,000 discount rule as member sales. **Merchandise prices are SAMPLE values** | `rules.purchase_totals` |
+| 30 | Ticket capacity | One capacity per event, shared by web orders and door sales; set per event by staff. Events with no capacity are not sold online | `events.sell_tickets`, `webshop.set_ticketing` |
+| 31 | Ticket validity | Single use, valid only on the event date in Africa/Nairobi time; checked by typing the code | `webshop.check_in` |
+| 32 | Staff actions | Never exposed to the internet; they live in the desktop app and reach the same database | `app/ui/weborders_tab.py` |
+| 33 | Refunds | Not modelled. Rejecting a paid order records the reason; money is returned outside the system | `webshop.reject_order` |
+| 34 | Sports catalogue | About 110 products across all 15 games (Equipment, Apparel, Protective, Accessories), tagged by game in `item_sport`. **Names, prices and stock levels are SAMPLE values**: set the real ones with Set price / Stock count | `seed.SPORT_ITEMS` |
+| 35 | Where sport items sell | Through the "club shop" channel: at the counter (members or walk-ins) and on the website, from one shared stock pool. Case-study club kit stays member-store only | `store.sell`, `webshop.list_merchandise` |
+| 36 | Opening stock | Sample items start fully stocked (stock = max level) so the shop is not empty; a stock count corrects it and is logged as an adjustment | `store.adjust_stock` |
+| 37 | Who can change the catalogue | Add item, Set price and Stock count are admin/manager only, enforced in the service; clerks can sell and restock | `store._require_finance` |
+| 38 | Price changes vs web orders | A price cannot change while open web orders contain the item (they were priced at the old figure); confirm or reject them first | `store.set_price` |
+| 39 | Supporter fee | Ksh 1,200 once per season (1 July to 30 June), paid by manual M-Pesa and confirmed by staff, who must key the exact amount. No ID or seat before confirmation | `supporters.approve_and_activate` |
+| 40 | "Exact seat for the whole season" | Each supporter gets one fixed seat from the 'supporter' seats (next free seat on activation; staff may reassign). Activation is refused when no seats remain, so the guarantee is never oversold | `seating.free_supporter_seat` |
+| 41 | Match tickets for supporters | The seat is guaranteed, but each match is still booked and paid at the match ticket price. **Decide whether supporters should instead get matches included** | `webshop.create_order` |
+| 42 | VIP price for non-supporters | Per match: a supporter VIP price, and non-supporters pay it plus a markup (default 25%). "A bit costly" is therefore a number you set per match | `rules.vip_prices` |
+| 43 | VIP seats | A pool of 'vip' seats assigned automatically at order time; one stadium for all matches | `seating.free_vip_seats` |
+| 44 | Entry QR timing | "24 to 72 hours before the match" is read as: the QR unlocks 72 hours before kickoff and works until 4 hours after it. Change `QR_RELEASE_HOURS` to move the unlock time | `rules.QR_RELEASE_HOURS` |
+| 45 | Screenshots | A website cannot block screenshots; the QR rotates every 30 s, is accepted ~90 s, and tickets are single-use. Live screen-sharing inside the window cannot be prevented; the gate shows the supporter's photo | `qr.py` |
+| 46 | Typed ticket references | A reference alone never admits anyone for clerks; only admin/manager can use it as an override | `tickets.check_in` |
+| 47 | Transfers | Supporters only; at most 2 per ticket; closes 2 hours before kickoff; the friend needs their own phone number and the one-time code; the old holder's QR dies immediately | `tickets.create_transfer` |
+| 48 | Season renewal | Not built: perks apply to matches in the season paid for | `supporters.perk_active` |
+| 49 | Age | Supporters confirm they are 18+ by tick-box (a declaration, not a check) | `supporters.register` |
+| 50 | Kickoff time | The match date has no time, so each match gets a kickoff time (default 15:00 Nairobi) that drives the QR window | `EventPlan` |
+| 51 | Capacity | General-admission capacity is separate from season and VIP seats, which have their own seats | `events.ga_tickets_sold` |
+| 52 | Hide from website | Hiding an item removes it from the site and blocks new web orders; the counter can still sell it | `store.set_web_visible` |
 
-
-
+## Not built (yet)
+Training schedules, transfers, player ratings, own-goal tracking, academy tracking, payroll and expenses beyond patron commission, member self-service, automatic M-Pesa (Daraja) integration, QR tickets, email/SMS notifications, refunds,
+database backups (use `mysqldump` on a schedule), and an in-app user-management screen (use `manage.py create-user`).

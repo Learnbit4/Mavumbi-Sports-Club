@@ -4,6 +4,7 @@ from PySide6.QtWidgets import QDialog, QFormLayout, QLabel, QLineEdit, QPushButt
 
 from ..db import session_scope
 from ..services import auth
+from .theme import ERROR
 from .widgets import guarded
 
 
@@ -22,7 +23,7 @@ class LoginDialog(QDialog):
         self.name, self.pw = QLineEdit(), QLineEdit()
         self.pw.setEchoMode(QLineEdit.EchoMode.Password)
         self.msg = QLabel("")
-        self.msg.setStyleSheet("color:#b00020")
+        self.msg.setStyleSheet(f"color:{ERROR}")
         form = QFormLayout()
         form.addRow("Username", self.name)
         form.addRow("Password", self.pw)

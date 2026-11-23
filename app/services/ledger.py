@@ -10,7 +10,7 @@ from .. import rules
 from ..errors import NotFound, ValidationError
 from ..models import LedgerEntry
 
-INCOME = ("membership", "store_sale", "merchandise", "facilitation", "surcharge", "ticket", "sponsorship")
+INCOME = ("membership", "store_sale", "merchandise", "facilitation", "surcharge", "ticket", "sponsorship", "supporter_fee")
 EXPENSE = ("patron_commission", "wages")
 
 

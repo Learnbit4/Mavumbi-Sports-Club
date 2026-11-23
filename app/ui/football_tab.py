@@ -11,6 +11,7 @@ from sqlalchemy import select
 from ..db import session_scope
 from ..models import Event, EventRoster, MatchResult, Member, Person, Sport, Squad
 from ..services import auth, football, reports
+from .theme import WARN
 from .widgets import DataTable, fmt, guarded, need_selection
 
 
@@ -181,7 +182,7 @@ class ContractsPanel(QWidget):
                 exp = reports.contracts_expiring(s)
             self.table.load(rep.headers, rep.rows)
             self.note.setText(f"{len(exp.rows)} contract(s) expire within 90 days" if exp.rows else "")
-            self.note.setStyleSheet("color:#b26a00;font-weight:bold")
+            self.note.setStyleSheet(f"color:{WARN};font-weight:bold")
         guarded(self, work)
 
     def _sign(self):
@@ -373,7 +374,7 @@ class InjuriesPanel(QWidget):
 class FootballTab(QWidget):
     def __init__(self, user):
         super().__init__()
-        self.panels = [("Squads", SquadsPanel(user)), ("Contracts & wages", ContractsPanel(user)),
+        self.panels = [("Squads", SquadsPanel(user)), ("Contracts && wages", ContractsPanel(user)),
                        ("Match results", ResultsPanel(user)), ("Injuries", InjuriesPanel(user))]
         tabs = QTabWidget()
         for name, p in self.panels:
