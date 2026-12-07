@@ -9,7 +9,7 @@ from .models import Equipment, Item, ItemSport, Role, Seat, Sport, StockMovement
 
 SPORTS = ["Swimming", "Hockey", "Lawn tennis", "Table tennis", "Darts", "Badminton", "Volleyball", "Basketball",
           "Netball", "Football", "Baseball", "Rugby", "Pool", "Chess", "Draft"]
-ROLES = ["Member", "Captain", "Patron", "Store clerk", "Fan", "Sponsor contact"]
+ROLES = ["Member", "Captain", "Patron", "Manager", "Assistant manager", "Store clerk", "Fan", "Sponsor contact"]
 # name, price, (min, max) for variable pricing, max stock
 MEMBER_ITEMS = [("Blommer", 250, None, 100), ("Games shorts", 750, None, 100), ("Hockey stick", 2000, None, 50),
                 ("Socks", 350, None, 150), ("Sports shoes", 1000, (1000, 4000), 80), ("Track suit", 1000, None, 80),

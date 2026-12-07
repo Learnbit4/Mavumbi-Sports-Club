@@ -8,13 +8,14 @@ from .. import rules
 from ..errors import NotFound, ValidationError
 from ..models import (Event, EventRoster, EventTicketing, EquipmentIssue, Member, Person, Sport, Surcharge,
                       Ticket, TicketDetail, TicketSale)
-from . import audit, football, ledger, membership
+from . import audit, football, ledger, membership, scope
 
 
 def create_event(session, sport_id: int, title: str, event_date: date, venue: str = "",
-                 opponent: str = "", ticket_price=0) -> Event:
+                 opponent: str = "", ticket_price=0, user_id=None) -> Event:
     if session.get(Sport, sport_id) is None:
         raise NotFound("Sport not found")
+    scope.require_sport(session, user_id, sport_id, "events")
     if not title.strip():
         raise ValidationError("Event title required")
     price = rules.money(ticket_price)
@@ -27,11 +28,12 @@ def create_event(session, sport_id: int, title: str, event_date: date, venue: st
     return ev
 
 
-def set_roster(session, event_id: int, member_ids: list[int], captain_id: int) -> list[EventRoster]:
+def set_roster(session, event_id: int, member_ids: list[int], captain_id: int, user_id=None) -> list[EventRoster]:
     """Pick the team. Facilitation fee (Ksh 500 each) applies only to external fixtures."""
     ev = session.get(Event, event_id)
     if ev is None:
         raise NotFound("Event not found")
+    scope.require_sport(session, user_id, ev.sport_id, "events")
     if not member_ids:
         raise ValidationError("A team needs at least one member")
     if captain_id not in member_ids:
@@ -66,6 +68,7 @@ def roster(session, event_id: int) -> list[EventRoster]:
 
 
 def collect_facilitation(session, event_id: int, member_id: int, paid_on: date | None = None, user_id=None):
+    scope.require_event(session, user_id, event_id, "events")
     r = session.get(EventRoster, (event_id, member_id))
     if r is None:
         raise NotFound("That member is not on this event's roster")
@@ -84,6 +87,7 @@ def settle_event(session, event_id: int, user_id=None):
     ev = session.get(Event, event_id)
     if ev is None:
         raise NotFound("Event not found")
+    scope.require_sport(session, user_id, ev.sport_id, "events", managers_only=True)
     if not ev.is_external:
         raise ValidationError("Only external fixtures carry facilitation fees")
     if ev.commission_posted:
@@ -101,6 +105,12 @@ def settle_event(session, event_id: int, user_id=None):
     ev.patron_commission, ev.commission_posted = commission, True
     audit.log(session, user_id, "event_settled", f"event {event_id} commission {commission}")
     return ev
+
+
+def sell_door_tickets(session, event_id: int, qty: int, person_id: int | None = None, user_id=None) -> TicketSale:
+    """Counter sale at the stadium, made by a logged-in user for a game they are allowed to run."""
+    scope.require_event(session, user_id, event_id, "events")
+    return sell_tickets(session, event_id, qty, person_id=person_id, user_id=user_id)
 
 
 def ga_tickets_sold(session, event_id: int) -> int:

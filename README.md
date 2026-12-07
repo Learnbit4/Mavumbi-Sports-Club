@@ -7,6 +7,7 @@ append-only **ledger**, so total income is a query, not a formula maintained in 
 | Tab | Does |
 |---|---|
 | Members | Enrol members (12-35), 3 ranked games, groups at Ksh 500 each, age category derived from date of birth |
+| Sport staff | A manager and an assistant manager for each of the 15 games (plus the patron), assigned from members or outside staff; adults only; replace or remove at any time (admin/manager logins) |
 | Store & merchandise | Hide any item from the website; full catalogue for all 15 games (about 110 products) plus club merchandise, filter by game, add items, set prices and record stock counts (admin/manager). Cart, 5% discount above Ksh 10,000, variable shoe pricing, cash/M-Pesa, stock history, 20% re-order alerts, fan jersey sales |
 | Events & fees | Fixtures, team and captain, Ksh 500 facilitation fee per player (external fixtures), patron 20% commission, ticket sales |
 | Equipment | Club equipment, issue to captain, return with lost/damaged, surcharge = market value + 10% split across the team |
@@ -14,7 +15,7 @@ append-only **ledger**, so total income is a query, not a formula maintained in 
 | Web orders | Staff side of the fan shop: verify M-Pesa payments, confirm (sells stock, issues tickets and seats), reject, gate check-in by scanning the live QR (shows the supporter's photo), ticket capacity |
 | Supporters | Review supporter photos, confirm the Ksh 1,200 fee (issues the ID and a season seat), save ID cards, reset passwords, suspend, reassign seats; seating plan and per-match kickoff and VIP prices (admin/manager) |
 | Finance | Income summary (now net of wages) (gross/net) by period, sponsors and sponsorship received |
-| Reports | 17 reports, export to CSV and Excel |
+| Reports | 19 reports, export to CSV and Excel |
 
 Roles: **admin / manager** (everything), **clerk** (members, store, web orders), **patron** (members, events, equipment, football ops; cannot pay wages).
 

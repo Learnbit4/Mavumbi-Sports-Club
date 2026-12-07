@@ -68,6 +68,9 @@ erDiagram
 Every money-moving service writes exactly one `ledger_entry` per cash event, in the same transaction.
 Full column list: `DATA_DICTIONARY.md`. MySQL DDL: `schema.sql` (regenerate with `python manage.py schema-sql`).
 
+## Sport staff
+Managers and assistants reuse `person_role` (role 'Manager' / 'Assistant manager' per sport), so there is no schema change; `python manage.py init-db` only adds the two role names.
+
 ## Ledger categories
 IN: membership, store_sale, merchandise, facilitation, surcharge, ticket, sponsorship, supporter_fee. OUT: patron_commission, wages.
 A reversal posts the opposite direction in the same category, so category totals net off automatically.

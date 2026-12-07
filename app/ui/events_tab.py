@@ -12,6 +12,7 @@ from .. import rules
 from ..db import session_scope
 from ..models import Event, EventRoster, Member, Person, Sport
 from ..services import equipment, events, membership
+from .scope_ctx import is_limited, member_scope, sport_scope
 from .widgets import DataTable, guarded, need_selection
 
 
@@ -63,9 +64,11 @@ class EventsTab(QWidget):
         self.events_table, self.roster_table = DataTable(), DataTable()
         self.events_table.itemSelectionChanged.connect(self._show_roster)
         btns = []
-        for label, fn in (("Select team…", self._team), ("Collect fee from selected player", self._collect),
-                          ("Settle (post patron commission)", self._settle), ("Sell tickets…", self._tickets),
-                          ("Assign patron to game…", self._patron)):
+        specs = [("Select team…", self._team), ("Collect fee from selected player", self._collect),
+                 ("Settle (post patron commission)", self._settle), ("Sell tickets…", self._tickets)]
+        if not is_limited(user):        # appointing a patron is a club-level decision
+            specs.append(("Assign patron to game…", self._patron))
+        for label, fn in specs:
             b = QPushButton(label)
             b.clicked.connect(fn)
             btns.append(b)
@@ -91,10 +94,11 @@ class EventsTab(QWidget):
 
     def refresh(self):
         def work():
+            sc = sport_scope(self.user)
             with session_scope() as s:
-                sports = membership.list_sports(s)
-                rows = s.execute(select(Event, Sport.name).join(Sport, Sport.id == Event.sport_id)
-                                 .order_by(Event.event_date.desc())).all()
+                sports = [x for x in membership.list_sports(s) if sc is None or x.id in sc]
+                rows = [(e, n) for e, n in s.execute(select(Event, Sport.name).join(Sport, Sport.id == Event.sport_id)
+                                                     .order_by(Event.event_date.desc())).all() if sc is None or e.sport_id in sc]
                 data = [[e.id, e.event_date, n, e.title, e.opponent or "internal", e.ticket_price,
                          "yes" if e.commission_posted else ""] for e, n in rows]
             self.sport.clear()
@@ -130,7 +134,7 @@ class EventsTab(QWidget):
         def work():
             with session_scope() as s:
                 events.create_event(s, self.sport.currentData(), self.title.text(), self.date.date().toPython(),
-                                    self.venue.text(), self.opp.text(), self.price.value())
+                                    self.venue.text(), self.opp.text(), self.price.value(), user_id=self.user.id)
         if guarded(self, work):
             self.title.clear()
             self.refresh()
@@ -140,15 +144,16 @@ class EventsTab(QWidget):
         if eid is None:
             return
         with session_scope() as s:
-            people = s.execute(select(Person.id, Person.full_name).join(Member, Member.person_id == Person.id)
-                               .order_by(Person.full_name)).all()
+            only = member_scope(self.user)
+            q = select(Person.id, Person.full_name).join(Member, Member.person_id == Person.id).order_by(Person.full_name)
+            people = s.execute(q.where(Person.id.in_(only or [-1])) if only is not None else q).all()
         dlg = RosterDialog(self, [(p, n) for p, n in people])
         if dlg.exec():
             ids, cap = dlg.result_ids()
 
             def work():
                 with session_scope() as s:
-                    events.set_roster(s, eid, ids, cap)
+                    events.set_roster(s, eid, ids, cap, user_id=self.user.id)
             if guarded(self, work):
                 self._show_roster()
 
@@ -183,7 +188,7 @@ class EventsTab(QWidget):
         if ok:
             def work():
                 with session_scope() as s:
-                    events.sell_tickets(s, eid, qty, user_id=self.user.id)
+                    events.sell_door_tickets(s, eid, qty, user_id=self.user.id)
             if guarded(self, work, f"{qty} ticket(s) sold."):
                 self._show_roster()
 

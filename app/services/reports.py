@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from .. import rules
 from ..models import (Contract, Equipment, EquipmentIssue, Event, EventRoster, Injury, Item, MatchResult, Member,
                       MemberSport, OrgGroup, Person, Sale, Sport, Squad, SquadPlayer, StockMovement, Surcharge)
-from . import football, ledger
+from . import football, ledger, scope, sportstaff
 
 
 @dataclass
@@ -116,46 +116,56 @@ def income_summary(session, start=None, end=None) -> Report:
 
 
 # ---------------------------------------------------------------- football operations
-def squad_register(session, start=None, end=None) -> Report:
+def squad_register(session, start=None, end=None, sport_ids=None) -> Report:
     q = (select(Squad, Sport.name, SquadPlayer, Person.full_name).join(Sport, Sport.id == Squad.sport_id)
          .join(SquadPlayer, SquadPlayer.squad_id == Squad.id).join(Person, Person.id == SquadPlayer.member_id)
          .order_by(Sport.name, Squad.season.desc(), SquadPlayer.shirt_number))
+    if sport_ids is not None:
+        q = q.where(Squad.sport_id.in_(sport_ids))
     rows = [[sq.id, sp, sq.season, pl.shirt_number, name, pl.position, "INJURED" if football.is_injured(session, pl.member_id) else ""]
             for sq, sp, pl, name in session.execute(q)]
     return Report("Squad register", ["Squad", "Game", "Season", "Shirt", "Player", "Position", "Status"], rows)
 
 
-def contracts(session, start=None, end=None) -> Report:
+def contracts(session, start=None, end=None, sport_ids=None) -> Report:
     q = (select(Contract, Person.full_name, Sport.name).join(Person, Person.id == Contract.member_id)
          .join(Sport, Sport.id == Contract.sport_id).order_by(Contract.end_date))
+    if sport_ids is not None:
+        q = q.where(Contract.sport_id.in_(sport_ids))
     rows = [[c.id, n, sp, c.contract_type, c.start_date, c.end_date, c.monthly_wage, football.contract_status(c)]
             for c, n, sp in session.execute(q)]
     return Report("Contracts", ["ID", "Player", "Game", "Type", "Start", "End", "Monthly wage", "Status"], rows)
 
 
-def contracts_expiring(session, start=None, end=None) -> Report:
+def contracts_expiring(session, start=None, end=None, sport_ids=None) -> Report:
     rows = []
     for c in football.expiring_contracts(session, 90):
+        if sport_ids is not None and c.sport_id not in sport_ids:
+            continue
         p, sp = session.get(Person, c.member_id), session.get(Sport, c.sport_id)
         rows.append([c.id, p.full_name, sp.name, c.end_date, (c.end_date - date.today()).days, c.monthly_wage])
     return Report("Contracts expiring within 90 days", ["ID", "Player", "Game", "Ends", "Days left", "Monthly wage"], rows)
 
 
-def match_results(session, start=None, end=None) -> Report:
+def match_results(session, start=None, end=None, sport_ids=None) -> Report:
     q = (select(MatchResult, Event, Sport.name).join(Event, Event.id == MatchResult.event_id)
          .join(Sport, Sport.id == Event.sport_id).order_by(Event.event_date.desc()))
     if start:
         q = q.where(Event.event_date >= start)
     if end:
         q = q.where(Event.event_date <= end)
+    if sport_ids is not None:
+        q = q.where(Event.sport_id.in_(sport_ids))
     rows = [[ev.id, ev.event_date, sp, ev.title, ev.opponent, f"{r.score_for}-{r.score_against}",
              rules.match_outcome(r.score_for, r.score_against)] for r, ev, sp in session.execute(q)]
     return Report("Match results", ["Event", "Date", "Game", "Title", "Opponent", "Score", "Result"], rows)
 
 
-def club_record_by_game(session, start=None, end=None) -> Report:
+def club_record_by_game(session, start=None, end=None, sport_ids=None) -> Report:
     rows = []
     for sp in session.scalars(select(Sport).order_by(Sport.name)):
+        if sport_ids is not None and sp.id not in sport_ids:
+            continue
         r = football.club_record(session, sp.id, start, end)
         if r["played"]:
             rows.append([sp.name, r["played"], r["won"], r["drawn"], r["lost"], r["for"], r["against"], r["diff"], r["points"]])
@@ -167,9 +177,11 @@ def top_scorers(session, start=None, end=None) -> Report:
     return Report("Top scorers", ["ID", "Player", "Scored", "Assists", "Apps", "Minutes"], rows)
 
 
-def injuries_open(session, start=None, end=None) -> Report:
+def injuries_open(session, start=None, end=None, sport_ids=None) -> Report:
     q = (select(Injury, Person.full_name).join(Person, Person.id == Injury.member_id)
          .where(Injury.cleared_on.is_(None)).order_by(Injury.injured_on))
+    if sport_ids is not None:
+        q = q.where(Injury.member_id.in_(scope.member_ids_in_scope(session, sport_ids) or [-1]))
     return Report("Open injuries", ["ID", "Player", "Injury", "Since", "Expected return"],
                   [[i.id, n, i.description, i.injured_on, i.expected_return] for i, n in session.execute(q)])
 
@@ -186,13 +198,24 @@ def wages_paid(session, start=None, end=None) -> Report:
                   [[w.id, n, w.period, w.amount, w.paid_on] for w, n in session.execute(q)])
 
 
+def sport_staff(session, start=None, end=None) -> Report:
+    def n(p):
+        return (p.full_name, p.phone or "") if p else ("", "")
+    rows = []
+    for r in sportstaff.staff_table(session):
+        (mn, mp), (an, ap), (pn, _pp) = n(r["manager"]), n(r["assistant"]), n(r["patron"])
+        rows.append([r["sport"], mn, mp, an, ap, pn, r["status"]])
+    return Report("Sport managers and assistants", ["Game", "Manager", "Manager phone", "Assistant", "Assistant phone", "Patron", "Status"], rows)
+
+
 REGISTRY = {"Member register": members_list, "Members by category": members_by_category,
             "Members by game": members_by_sport, "Sales": sales, "Stock levels": stock_levels,
             "Stock movements": stock_history, "Facilitation & commission": facilitation,
             "Outstanding surcharges": surcharges_outstanding, "Income summary": income_summary,
             "Squad register": squad_register, "Contracts": contracts, "Contracts expiring": contracts_expiring,
             "Match results": match_results, "Club record by game": club_record_by_game, "Top scorers": top_scorers,
-            "Open injuries": injuries_open, "Wages paid": wages_paid}
+            "Open injuries": injuries_open, "Wages paid": wages_paid,
+            "Sport managers & assistants": sport_staff}
 
 
 def export_csv(report: Report, path: str) -> None:

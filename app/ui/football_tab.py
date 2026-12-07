@@ -12,12 +12,15 @@ from ..db import session_scope
 from ..models import Event, EventRoster, MatchResult, Member, Person, Sport, Squad
 from ..services import auth, football, reports
 from .theme import WARN
+from .scope_ctx import member_scope, sport_scope
 from .widgets import DataTable, fmt, guarded, need_selection
 
 
-def _members(s):
-    return s.execute(select(Person.id, Person.full_name).join(Member, Member.person_id == Person.id)
-                     .order_by(Person.full_name)).all()
+def _members(s, only=None):
+    q = select(Person.id, Person.full_name).join(Member, Member.person_id == Person.id).order_by(Person.full_name)
+    if only is not None:
+        q = q.where(Person.id.in_(only or [-1]))
+    return s.execute(q).all()
 
 
 def _pick_member(parent, title, people):
@@ -56,10 +59,12 @@ class SquadsPanel(QWidget):
 
     def refresh(self):
         def work():
+            sc = sport_scope(self.user)
             with session_scope() as s:
-                sports = list(s.scalars(select(Sport).order_by(Sport.name)))
-                squads = s.execute(select(Squad, Sport.name).join(Sport, Sport.id == Squad.sport_id)
-                                   .order_by(Sport.name, Squad.season.desc())).all()
+                sports = [x for x in s.scalars(select(Sport).order_by(Sport.name)) if sc is None or x.id in sc]
+                squads = [(sq, n) for sq, n in s.execute(select(Squad, Sport.name).join(Sport, Sport.id == Squad.sport_id)
+                                                         .order_by(Sport.name, Squad.season.desc())).all()
+                          if sc is None or sq.sport_id in sc]
             self.sport.clear()
             for sp in sports:
                 self.sport.addItem(sp.name, sp.id)
@@ -76,7 +81,7 @@ class SquadsPanel(QWidget):
 
         def work():
             with session_scope() as s:
-                rep = reports.squad_register(s)
+                rep = reports.squad_register(s, sport_ids=sport_scope(self.user))
             rows = [[r[3], r[4], r[5], r[6]] for r in rep.rows if r[0] == sid]
             self.table.load(["Shirt", "Player", "Position", "Status"], rows)
         if sid is not None:
@@ -87,7 +92,7 @@ class SquadsPanel(QWidget):
     def _create(self):
         def work():
             with session_scope() as s:
-                football.create_squad(s, self.sport.currentData(), self.season.text().strip())
+                football.create_squad(s, self.sport.currentData(), self.season.text().strip(), user_id=self.user.id)
         if guarded(self, work):
             self.refresh()
 
@@ -96,7 +101,7 @@ class SquadsPanel(QWidget):
         if not need_selection(self, sid, "squad"):
             return
         with session_scope() as s:
-            people = _members(s)
+            people = _members(s, member_scope(self.user))
         mid = _pick_member(self, "Add player", people)
         if mid is None:
             return
@@ -107,7 +112,7 @@ class SquadsPanel(QWidget):
 
         def work():
             with session_scope() as s:
-                football.add_to_squad(s, sid, mid, shirt or None, pos)
+                football.add_to_squad(s, sid, mid, shirt or None, pos, user_id=self.user.id)
         if guarded(self, work):
             self._show()
 
@@ -120,7 +125,7 @@ class SquadsPanel(QWidget):
         def work():
             with session_scope() as s:
                 mid = s.scalar(select(Person.id).where(Person.full_name == name))
-                football.remove_from_squad(s, sid, mid)
+                football.remove_from_squad(s, sid, mid, user_id=self.user.id)
         if guarded(self, work):
             self._show()
 
@@ -178,8 +183,9 @@ class ContractsPanel(QWidget):
     def refresh(self):
         def work():
             with session_scope() as s:
-                rep = reports.contracts(s)
-                exp = reports.contracts_expiring(s)
+                sc = sport_scope(self.user)
+                rep = reports.contracts(s, sport_ids=sc)
+                exp = reports.contracts_expiring(s, sport_ids=sc)
             self.table.load(rep.headers, rep.rows)
             self.note.setText(f"{len(exp.rows)} contract(s) expire within 90 days" if exp.rows else "")
             self.note.setStyleSheet(f"color:{WARN};font-weight:bold")
@@ -187,7 +193,9 @@ class ContractsPanel(QWidget):
 
     def _sign(self):
         with session_scope() as s:
-            people, sports = _members(s), list(s.scalars(select(Sport).order_by(Sport.name)))
+            sc = sport_scope(self.user)
+            people = _members(s, member_scope(self.user))
+            sports = [x for x in s.scalars(select(Sport).order_by(Sport.name)) if sc is None or x.id in sc]
         dlg = ContractDialog(self, people, sports)
         if dlg.exec():
             def work():
@@ -285,12 +293,15 @@ class ResultsPanel(QWidget):
                 q = (select(Event, Sport.name, MatchResult).join(Sport, Sport.id == Event.sport_id)
                      .outerjoin(MatchResult, MatchResult.event_id == Event.id).where(Event.is_external.is_(True))
                      .order_by(Event.event_date.desc()))
+                sc = sport_scope(self.user)
+                if sc is not None:
+                    q = q.where(Event.sport_id.in_(sc or [-1]))
                 rows = []
                 for ev, sp, res in s.execute(q):
                     status = f"{res.score_for}-{res.score_against}" if res else (
                         "Pending result" if ev.event_date <= date.today() else "Upcoming")
                     rows.append([ev.id, ev.event_date, sp, ev.title, ev.opponent, status])
-                rec = reports.club_record_by_game(s)
+                rec = reports.club_record_by_game(s, sport_ids=sc)
             self.table.load(["ID", "Date", "Game", "Title", "Opponent", "Result"], rows)
             self.record.load(rec.headers, rec.rows)
         guarded(self, work)
@@ -319,6 +330,7 @@ class ResultsPanel(QWidget):
 class InjuriesPanel(QWidget):
     def __init__(self, user):
         super().__init__()
+        self.user = user
         self.table = DataTable()
         rec, clr = QPushButton("Record injury…"), QPushButton("Clear selected (fit again)")
         rec.clicked.connect(self._record)
@@ -335,13 +347,13 @@ class InjuriesPanel(QWidget):
     def refresh(self):
         def work():
             with session_scope() as s:
-                rep = reports.injuries_open(s)
+                rep = reports.injuries_open(s, sport_ids=sport_scope(self.user))
             self.table.load(rep.headers, rep.rows)
         guarded(self, work)
 
     def _record(self):
         with session_scope() as s:
-            people = _members(s)
+            people = _members(s, member_scope(self.user))
         mid = _pick_member(self, "Record injury", people)
         if mid is None:
             return
@@ -355,7 +367,7 @@ class InjuriesPanel(QWidget):
         def work():
             exp = date.fromisoformat(back.strip()) if back.strip() else None
             with session_scope() as s:
-                football.record_injury(s, mid, desc, date.today(), exp)
+                football.record_injury(s, mid, desc, date.today(), exp, user_id=self.user.id)
         if guarded(self, work):
             self.refresh()
 
@@ -366,7 +378,7 @@ class InjuriesPanel(QWidget):
 
         def work():
             with session_scope() as s:
-                football.clear_injury(s, iid)
+                football.clear_injury(s, iid, user_id=self.user.id)
         if guarded(self, work):
             self.refresh()
 

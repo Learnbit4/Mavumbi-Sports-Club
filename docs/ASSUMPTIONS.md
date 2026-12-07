@@ -56,7 +56,21 @@ The case study is silent or ambiguous on these points. Each is a decision; chang
 | 50 | Kickoff time | The match date has no time, so each match gets a kickoff time (default 15:00 Nairobi) that drives the QR window | `EventPlan` |
 | 51 | Capacity | General-admission capacity is separate from season and VIP seats, which have their own seats | `events.ga_tickets_sold` |
 | 52 | Hide from website | Hiding an item removes it from the site and blocks new web orders; the counter can still sell it | `store.set_web_visible` |
+| 53 | Game managers | One manager and one assistant manager per game, held on a person's record (not an app login: the app's own 'manager' login role is club-wide). A person may serve in several games but never in both posts of one game | `sportstaff.assign` |
+| 54 | Who can be assigned | Any adult on file: club members or outside staff added in the Sport staff tab. People known to be under 18 are refused and hidden from the picker; people with no birth date on file are accepted | `sportstaff.eligible_people` |
+| 55 | Replacing | Assigning a new person to a post replaces the old holder at once; removals and changes are audit-logged | `sportstaff.assign` |
+| 56 | Who may change it | admin and manager logins only (enforced in the service); everyone with Members access can view | `sportstaff` |
+| 57 | Scope | Managers do not get their own logins or sport-limited screens yet; they appear in the Sport staff tab and the "Sport managers & assistants" report | n/a |
 
 ## Not built (yet)
 Training schedules, transfers, player ratings, own-goal tracking, academy tracking, payroll and expenses beyond patron commission, member self-service, automatic M-Pesa (Daraja) integration, QR tickets, email/SMS notifications, refunds,
 database backups (use `mysqldump` on a schedule), and an in-app user-management screen (use `manage.py create-user`).
+
+## Sport-limited logins (added with game managers)
+| # | Decision | Where |
+|---|---|---|
+| 58 | A sport-staff login is a normal login with the `patron` role linked to a person. Its reach is exactly the games where that person is manager, assistant or patron; admin and manager logins are unlimited | `scope.user_scope` |
+| 59 | **Existing `patron` logins are now limited.** One that is not linked to a person sees no game until you link it (Sport staff tab, "Link existing login") | `sportstaff.link_login` |
+| 60 | Sport staff can run squads, injuries, results, events, team sheets, door tickets, fee collection and equipment for their own games only; they see only the players of their games (members who list the game, are in its squad, or were on its team sheets) and cannot enrol members | `app/services/scope.py` |
+| 61 | Assistants cannot sign or end contracts or settle patron commission (money commitments); managers and patrons can | `managers_only` |
+| 62 | Limits are enforced in the services for every logged-in action. They stop mistakes and curiosity inside the app, not someone who holds the database password, which the desktop app needs. Install the app for sport staff only on machines you control | `scope.py` docstring |

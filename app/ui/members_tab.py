@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (QComboBox, QDateEdit, QDoubleSpinBox, QFormLayout
 from .. import rules
 from ..db import session_scope
 from ..services import membership, reports
+from .scope_ctx import is_limited, member_scope
 from .widgets import DataTable, guarded
 
 
@@ -55,7 +56,11 @@ class MembersTab(QWidget):
         right.addWidget(self.filter)
         right.addWidget(self.table)
         main = QHBoxLayout(self)
-        main.addWidget(box, 0)
+        if is_limited(user):     # sport staff see their players but do not enrol members
+            box.hide()
+            right.insertWidget(0, QLabel("Showing the members who play your games (read-only)."))
+        else:
+            main.addWidget(box, 0)
         main.addLayout(right, 1)
         self.refresh()
 
@@ -76,8 +81,8 @@ class MembersTab(QWidget):
             self.group.addItem("Individual (Ksh 1,000)", None)
             for gr in groups:
                 self.group.addItem(gr.name, gr.id)
-            want = self.filter.currentText()
-            rows = [r for r in rep.rows if want.startswith("All") or r[4] == want]
+            want, mine = self.filter.currentText(), member_scope(self.user)
+            rows = [r for r in rep.rows if (want.startswith("All") or r[4] == want) and (mine is None or r[0] in mine)]
             self.table.load(rep.headers, rows)
         guarded(self, work)
 

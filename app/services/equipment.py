@@ -7,12 +7,13 @@ from sqlalchemy import select
 from .. import rules
 from ..errors import NotFound, StockError, ValidationError
 from ..models import Equipment, EquipmentIssue, EquipmentIssueLine, EventRoster, Sport, Surcharge
-from . import audit, ledger
+from . import audit, ledger, scope
 
 
-def add_equipment(session, name: str, sport_id: int, market_value, qty: int) -> Equipment:
+def add_equipment(session, name: str, sport_id: int, market_value, qty: int, user_id=None) -> Equipment:
     if session.get(Sport, sport_id) is None:
         raise NotFound("Sport not found")
+    scope.require_sport(session, user_id, sport_id, "equipment")
     if qty <= 0 or rules.money(market_value) <= 0:
         raise ValidationError("Quantity and market value must be positive")
     eq = Equipment(name=name.strip(), sport_id=sport_id, market_value=rules.money(market_value),
@@ -24,6 +25,7 @@ def add_equipment(session, name: str, sport_id: int, market_value, qty: int) -> 
 
 def issue(session, event_id: int, captain_id: int, lines: list[tuple[int, int]], user_id=None) -> EquipmentIssue:
     """Captain collects equipment for an event. lines = [(equipment_id, qty)]."""
+    scope.require_event(session, user_id, event_id, "equipment")
     cap = session.get(EventRoster, (event_id, captain_id))
     if cap is None or not cap.is_captain:
         raise ValidationError("Only the event's captain may collect equipment")
@@ -36,6 +38,7 @@ def issue(session, event_id: int, captain_id: int, lines: list[tuple[int, int]],
         eq = session.get(Equipment, eid, with_for_update=True)
         if eq is None:
             raise NotFound("Equipment not found")
+        scope.require_sport(session, user_id, eq.sport_id, "equipment")
         if qty <= 0:
             raise ValidationError("Quantity must be positive")
         if eq.qty_available < qty:
@@ -55,6 +58,7 @@ def return_issue(session, issue_id: int, losses: dict[int, tuple[int, int]] | No
     iss = session.get(EquipmentIssue, issue_id)
     if iss is None:
         raise NotFound("Issue not found")
+    scope.require_event(session, user_id, iss.event_id, "equipment")
     if iss.returned_at:
         raise ValidationError("This issue has already been returned")
     losses = losses or {}
@@ -87,6 +91,7 @@ def pay_surcharge(session, surcharge_id: int, paid_on: date | None = None, user_
     s = session.get(Surcharge, surcharge_id)
     if s is None:
         raise NotFound("Surcharge not found")
+    scope.require_event(session, user_id, session.get(EquipmentIssue, s.issue_id).event_id, "equipment")
     if s.paid_on:
         raise ValidationError("Already paid")
     s.paid_on = paid_on or date.today()

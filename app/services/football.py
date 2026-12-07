@@ -13,7 +13,7 @@ from .. import rules
 from ..errors import NotFound, PermissionDenied, ValidationError
 from ..models import (Contract, Event, EventRoster, Injury, MatchResult, Member, Person, PlayerMatchStat, Sport,
                       Squad, SquadPlayer, User, WagePayment)
-from . import audit, auth, ledger
+from . import audit, auth, ledger, scope
 
 SEASON = re.compile(r"^\d{4}(/\d{2})?$")
 PERIOD = re.compile(r"^\d{4}-(0[1-9]|1[0-2])$")
@@ -21,9 +21,10 @@ CONTRACT_TYPES = ("amateur", "youth", "professional")
 
 
 # ------------------------------------------------------------------ squads
-def create_squad(session, sport_id: int, season: str) -> Squad:
+def create_squad(session, sport_id: int, season: str, user_id=None) -> Squad:
     if session.get(Sport, sport_id) is None:
         raise NotFound("Sport not found")
+    scope.require_sport(session, user_id, sport_id, "football")
     if not SEASON.match(season or ""):
         raise ValidationError("Season must look like 2026/27 or 2026")
     if session.scalar(select(Squad.id).where(Squad.sport_id == sport_id, Squad.season == season)):
@@ -35,9 +36,11 @@ def create_squad(session, sport_id: int, season: str) -> Squad:
 
 
 def add_to_squad(session, squad_id: int, member_id: int, shirt_number: int | None = None, position: str = "",
-                 joined_on: date | None = None) -> SquadPlayer:
-    if session.get(Squad, squad_id) is None:
+                 joined_on: date | None = None, user_id=None) -> SquadPlayer:
+    sq = session.get(Squad, squad_id)
+    if sq is None:
         raise NotFound("Squad not found")
+    scope.require_sport(session, user_id, sq.sport_id, "football")
     if session.get(Member, member_id) is None:
         raise NotFound("Member not found")
     if session.get(SquadPlayer, (squad_id, member_id)):
@@ -55,7 +58,10 @@ def add_to_squad(session, squad_id: int, member_id: int, shirt_number: int | Non
     return sp
 
 
-def remove_from_squad(session, squad_id: int, member_id: int) -> None:
+def remove_from_squad(session, squad_id: int, member_id: int, user_id=None) -> None:
+    sq = session.get(Squad, squad_id)
+    if sq is not None:
+        scope.require_sport(session, user_id, sq.sport_id, "football")
     sp = session.get(SquadPlayer, (squad_id, member_id))
     if sp is None:
         raise NotFound("Player is not in this squad")
@@ -73,6 +79,7 @@ def sign_contract(session, member_id: int, sport_id: int, contract_type: str, st
         raise NotFound("Member not found")
     if session.get(Sport, sport_id) is None:
         raise NotFound("Sport not found")
+    scope.require_sport(session, user_id, sport_id, "football", managers_only=True)
     if contract_type not in CONTRACT_TYPES:
         raise ValidationError(f"Contract type must be one of {CONTRACT_TYPES}")
     if end <= start:
@@ -99,6 +106,7 @@ def terminate_contract(session, contract_id: int, on: date | None = None, user_i
     c = session.get(Contract, contract_id)
     if c is None:
         raise NotFound("Contract not found")
+    scope.require_sport(session, user_id, c.sport_id, "football", managers_only=True)
     on = on or date.today()
     if c.terminated_on:
         raise ValidationError("Contract already terminated")
@@ -155,9 +163,10 @@ def contract_status(c: Contract, today: date | None = None) -> str:
 
 # ------------------------------------------------------------------ injuries
 def record_injury(session, member_id: int, description: str, injured_on: date, expected_return: date | None = None,
-                  today: date | None = None) -> Injury:
+                  today: date | None = None, user_id=None) -> Injury:
     if session.get(Member, member_id) is None:
         raise NotFound("Member not found")
+    scope.require_member(session, user_id, member_id, "football")
     if not description.strip():
         raise ValidationError("Describe the injury")
     if injured_on > (today or date.today()):
@@ -171,10 +180,11 @@ def record_injury(session, member_id: int, description: str, injured_on: date, e
     return inj
 
 
-def clear_injury(session, injury_id: int, cleared_on: date | None = None) -> Injury:
+def clear_injury(session, injury_id: int, cleared_on: date | None = None, user_id=None) -> Injury:
     inj = session.get(Injury, injury_id)
     if inj is None:
         raise NotFound("Injury not found")
+    scope.require_member(session, user_id, inj.member_id, "football")
     if inj.cleared_on:
         raise ValidationError("Injury already cleared")
     cleared_on = cleared_on or date.today()
@@ -198,6 +208,7 @@ def record_result(session, event_id: int, score_for: int, score_against: int, st
     ev = session.get(Event, event_id)
     if ev is None:
         raise NotFound("Event not found")
+    scope.require_sport(session, user_id, ev.sport_id, "football")
     if not ev.is_external:
         raise ValidationError("Results are recorded for external fixtures (club vs an opponent)")
     if ev.event_date > (today or date.today()):
